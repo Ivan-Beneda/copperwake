@@ -1,0 +1,82 @@
+COPPERWAKE
+Nebeská pošta   •   The Sky Post
+Windows 64-bit   /   Unreal Engine 5.9   /   SK + EN
+
+SLOVENSKY
+
+Hra používa Direct3D 11 a knižnice Microsoft Visual C++ pre x64.
+Rozbaľ celý priečinok a spusti Copperwake.exe. Klávesom L v ponuke
+môžeš zmeniť jazyk. Vyber Vydať sa na cestu a potom Vziať zásielku.
+
+Pip má v obálke posledný lúč rána. Zanes ho na Korunu slnka.
+
+  W A S D       Pohyb v smere kamery
+  Myš, šípky    Rozhliadnuť sa
+  C             Otočiť kameru v smere cesty
+  Medzerník     Skok. Podrž na plachtenie, pusť nad cieľom.
+  E             Použiť zariadenie
+  R             Návrat na poslednú bezpečnú plošinu
+  Tab           Letový denník
+  P             Fotorežim. Enter uloží obrázok, Esc obnoví let.
+  Esc           Pozastaviť hru alebo sa vrátiť
+
+Pri krátkom skoku stačí ťuknúť do medzerníka. Pri dlhej medzere
+sa rozbehni až k okraju. Sleduj tyrkysovú značku pod Pipom.
+V nastaveniach si môžeš zapnúť pomoc pri pristávaní.
+
+Na hodinách vyber prstenec klávesmi A a D. E otočí dva prstence.
+H ti poradí ďalší krok. R vráti hádanku do pôvodného stavu.
+
+Po prvom doručení sa otvorí Nočná pošta. Preleť všetkými tromi
+kruhmi do 90 sekúnd. Ružový úlomok pridá štyri sekundy.
+Nočný let zachová tvoj denný postup.
+
+ENGLISH
+
+The game uses Direct3D 11 and the Microsoft Visual C++ x64 runtime.
+Extract the entire folder and start Copperwake.exe. Press L in any menu
+to switch languages. Choose Begin journey, then Take the letter.
+
+Pip carries the last ray of dawn in a sealed envelope.
+Take it all the way to the Sun Crown.
+
+  W A S D       Move relative to the camera
+  Mouse, arrows Look around
+  C             Face down the route
+  Space         Jump. Hold to glide, release above the landing.
+  E             Use an instrument
+  R             Recall to the last safe landing
+  Tab           Flight log
+  P             Photo mode. Enter saves a shot, Esc resumes the flight.
+  Esc           Pause or go back
+
+Tap jump across the first short gaps. Run right to the edge for
+a longer flight. Watch for the turquoise marker below Pip.
+Landing assistance is available in Options.
+
+At the clock use A and D to select a ring. E turns two rings.
+H suggests your next turn. R resets the puzzle.
+
+Deliver your first letter to unlock Moon Post. Fly through all three
+halos within 90 seconds. Each rose shard adds four seconds.
+A night flight keeps the daytime checkpoint intact.
+
+OVLÁDAČ   /   CONTROLLER
+
+  LS   Pohyb / Move             RS   Kamera / Camera
+  A    Skok / Jump              X    Použiť / Interact
+  LB   Návrat / Recall          RB   Smer cesty / Face route
+  View Denník / Flight log     Menu Pauza / Pause
+  D-pad hore / up   Fotorežim / Photo mode
+
+ULOŽENÉ SÚBORY   /   LOCAL FILES
+
+  %LOCALAPPDATA%\Copperwake\Saved\SaveGames
+  %LOCALAPPDATA%\Copperwake\Saved\Screenshots\Windows
+
+Copperwake is an original game prototype created with OpenAI Codex
+assistance. Unreal Engine by Epic Games. Courier model made in Blender.
+Typefaces by the Fraunces and Figtree project authors. See the included
+SIL Open Font License notices and the FreeType notice in NOTICES.txt.
+
+https://github.com/Ivan-Beneda/copperwake

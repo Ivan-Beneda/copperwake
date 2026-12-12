@@ -1,0 +1,183 @@
+#include "Voyage.h"
+#include "CopperMode.h"
+#include "HAL/PlatformMisc.h"
+#include "InputKeyEventArgs.h"
+#include "UnrealClient.h"
+
+namespace Wake
+{
+FString Voyage::captureId() const
+{
+    return FString::Printf(TEXT("CW%d%s%s"),take,trial?TEXT("Moon"):TEXT(""),sideTrips?TEXT("Aster"):TEXT("Copper"));
+}
+
+void Voyage::guide()
+{
+    if (frame<0) return;
+    if (!frame) depart(Progress{},trial);
+    for (int i=0;i<4;++i)
+    {
+        trip.tick(navigator.drive(trip));
+        events|=trip.events;
+    }
+}
+
+void Voyage::checkRoute()
+{
+    if (trip.completed() && !finishFrame)
+    {
+        finishFrame=frame;
+        const Progress& state=trip.save;
+        const bool ok=valid(state) && state.rescues==0 && count(state.rings)==GateCount &&
+                      count(state.shards)==(sideTrips?ShardCount:(trip.night?13:14));
+        UE_LOG(LogTemp,Display,
+               TEXT("COPPER: %s in %d ticks, %d shards, %d rings and %d rescues"),
+               ok?TEXT("completed"):TEXT("invalid"),state.ticks,count(state.shards),count(state.rings),
+               state.rescues);
+        if (!ok) { FPlatformMisc::RequestExitWithStatus(false,11); return; }
+    }
+    const int after=finishFrame?frame-finishFrame:0;
+    if (frame>2500) { FPlatformMisc::RequestExitWithStatus(false,12); return; }
+    if (after>128)
+    {
+        if (film && !sound.write(captureId(),frame))
+        {
+            FPlatformMisc::RequestExitWithStatus(false,14);
+            return;
+        }
+        UE_LOG(LogTemp,Display,TEXT("COPPER: %d frames verified"),frame);
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if (!inWorld) return;
+    bool photo=false;
+    if (stills)
+    {
+        photo=frame==-8 || frame==7 || frame==54 || frame==87 || frame==131 || frame==284 ||
+              frame==566 || frame==914 || frame%75==0 || after==95 || after==119 ||
+              (events&(Lift|Engage|Activate|Unfold)) || ((events&Pickup) && trip.pulse==14);
+    }
+    if (photo || (film && frame>=0))
+    {
+        const FString prefix=captureId();
+        const FString file=frame<0 ? prefix+TEXT("Title.png") :
+            FString::Printf(TEXT("%s%04d.png"),*prefix,frame);
+        FScreenshotRequest::RequestScreenshot(file,false,false);
+        if (photo)
+            UE_LOG(LogTemp,Display,TEXT("COPPER: %s pad=%d target=%d stage=%d z=%.2f wings=%.2f"),
+                *file,trip.pad,navigator.target(),trip.save.passage,trip.feet.z,trip.wing);
+    }
+}
+
+void Voyage::inject()
+{
+    if (!ready || !keyTest) return;
+    const int next=frame+1;
+    auto button=[&](FKey key,int start,int length=1)
+    {
+        if (next!=start && next!=start+length) return;
+        const bool held=next==start;
+        player->InputKey(FInputKeyEventArgs::CreateSimulated(key,held?IE_Pressed:IE_Released,held?1.f:0.f));
+    };
+    button(EKeys::L,10);
+    button(EKeys::Down,16);
+    button(EKeys::Enter,20);
+    button(EKeys::Escape,25);
+    button(EKeys::Down,29);
+    button(EKeys::Down,32);
+    button(EKeys::Enter,36);
+    button(EKeys::Right,41);
+    button(EKeys::Down,45);
+    button(EKeys::Right,48);
+    button(EKeys::Escape,52);
+    button(EKeys::Enter,56);
+    button(EKeys::Enter,61);
+    button(EKeys::W,64,26);
+    button(EKeys::SpaceBar,72,8);
+    button(EKeys::Escape,91);
+    button(EKeys::Down,96);
+    button(EKeys::Enter,99);
+    button(EKeys::Escape,109);
+    button(EKeys::Enter,113);
+    button(EKeys::R,121);
+    button(EKeys::Escape,151);
+    for (int i=0;i<5;++i) button(EKeys::Down,155+3*i);
+    button(EKeys::Enter,171);
+    button(EKeys::Enter,177);
+    button(EKeys::Right,181,9);
+    button(EKeys::C,193);
+    button(EKeys::Escape,200);
+    button(EKeys::Escape,207);
+    button(EKeys::P,211);
+    button(EKeys::Right,213,6);
+    button(EKeys::H,221);
+    button(EKeys::H,225);
+    button(EKeys::Escape,229);
+    button(EKeys::Gamepad_DPad_Up,236);
+    button(EKeys::Gamepad_FaceButton_Left,240);
+    button(EKeys::Gamepad_FaceButton_Left,244);
+    button(EKeys::Gamepad_FaceButton_Bottom,247);
+    button(EKeys::Gamepad_FaceButton_Right,254);
+    button(EKeys::Gamepad_Special_Right,258);
+    button(EKeys::Gamepad_FaceButton_Right,262);
+    button(EKeys::Gamepad_Special_Left,265);
+    button(EKeys::Gamepad_Special_Left,269);
+    button(EKeys::Gamepad_FaceButton_Bottom,272,12);
+    button(EKeys::Tab,285);
+}
+
+void Voyage::checkKeys()
+{
+    bool ok=true;
+    switch (frame)
+    {
+        case 13: ok=!sk() && sheet==Page::Cover; break;
+        case 23: ok=sheet==Page::Help; break;
+        case 39: ok=sheet==Page::Options; break;
+        case 50: ok=ledger.settings.score==7 && sk(); break;
+        case 58: ok=sheet==Page::Letter; break;
+        case 85: ok=trip.pad<0 && trip.feet.x>0 && trip.feet.z>.956; break;
+        case 94: ok=sheet==Page::Pause; break;
+        case 104: ok=sheet==Page::Journal; break;
+        case 117: ok=sheet==Page::Play; break;
+        case 128: ok=trip.rescue>0; break;
+        case 149: ok=trip.save.rescues==1 && trip.pad==0 && trip.feet.x<0; break;
+        case 174: ok=sheet==Page::Cover && ledger.resume(); break;
+        case 190: ok=sheet==Page::Play && (!inWorld || scene.yaw>.2); break;
+        case 196: ok=!inWorld || std::abs(scene.yaw)<.01; break;
+        case 205:
+        {
+            Ledger checkup;
+            checkup.read(false,true);
+            ok=sheet==Page::Pause && checkup.resume() && checkup.last.rescues==1 &&
+               checkup.settings.slovak && checkup.settings.score==7 && !ledger.fault;
+            break;
+        }
+        case 218: ok=sheet==Page::Photo && orbit>.12; break;
+        case 223: ok=sheet==Page::Photo && blank; break;
+        case 233: ok=sheet==Page::Play; break;
+        case 238: ok=sheet==Page::Photo && controller && !blank; break;
+        case 242: ok=sheet==Page::Photo && blank; break;
+        case 252: ok=sheet==Page::Photo && !blank && savedImage.IsEmpty(); break;
+        case 256: ok=sheet==Page::Play; break;
+        case 260: ok=sheet==Page::Pause && controller; break;
+        case 267: ok=sheet==Page::Journal && controller; break;
+        case 280: ok=sheet==Page::Play && controller && trip.pad<0 && trip.feet.z>.956; break;
+        case 287: ok=sheet==Page::Journal && !controller; break;
+        case 290:
+            UE_LOG(LogTemp,Display,TEXT("COPPER: input, language, menus, pause, orbit, jump, recall, save, photo mode and gamepad buttons passed"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        default: return;
+    }
+    if (!ok)
+    {
+        UE_LOG(LogTemp,Error,TEXT("COPPER: key frame %d failed at page %d row %d, x=%.3f z=%.3f, state=%d"),
+               frame,int(sheet),selected,trip.feet.x,trip.feet.z,int(ledger.available));
+        FPlatformMisc::RequestExitWithStatus(false,21);
+        return;
+    }
+    if (stills && inWorld)
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("CW%dKey%03d.png"),take,frame),false,false);
+}
+}
