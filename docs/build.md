@@ -4,14 +4,14 @@ The target is Win64 Shipping. The project was developed with Unreal Engine 5.9.0
 
 ## Test the movement rules
 
-The standalone test runner locates the Visual C++ x64 compiler through Visual Studio Installer. No Unreal Editor process is needed.
+The standalone test runner checks the project has the Android file server disabled, rejects nonempty device tokens and locates the Visual C++ x64 compiler through Visual Studio Installer. No Unreal Editor process is needed.
 
 ```powershell
 ./Tests/Run.ps1
 python -B ./art/hero/verify.py
 ```
 
-The C++ tests cover jump grace, input buffering, diagonal movement, recovery, puzzle reachability, hard and assisted landings, digital direction inputs, both delivery modes, save validation, character poses and stereo PCM levels. The Python check reads the bundled courier GLB with the standard library.
+The C++ tests cover jump grace, input buffering, diagonal movement, recovery, puzzle reachability, hard and assisted landings, digital direction inputs, both delivery modes, four stamp runs, save validation, character poses and stereo PCM levels. The Python check reads the bundled courier GLB with the standard library.
 
 ## Build the Windows package
 
@@ -28,18 +28,22 @@ Set `$ue` to the local engine root. The script first builds the editor module. F
 ```powershell
 ./Tests/Win64.ps1 -Package $archive -Mode Rules
 ./Tests/Win64.ps1 -Package $archive -Mode Keys
+./Tests/Win64.ps1 -Package $archive -Mode Courses -Language EN
+./Tests/Win64.ps1 -Package $archive -Mode Courses -Language SK -Width 960 -Height 540 -Large
 ./Tests/Win64.ps1 -Package $archive -Mode Frames -AllLights -Language EN
 ./Tests/Win64.ps1 -Package $archive -Mode Frames -Night -Language SK
 ```
 
 The runner invokes the archive’s real Shipping executable with a separate user directory and a hidden window. Normal saved deliveries stay separate. The Rules run uses NullRHI. Keys and all visual modes require a working Direct3D 11 graphics device. The Keys run injects events into Unreal’s own player controller. It checks language, options, movement, jumping, recall, save and reload, menu navigation, camera, a clean photo save and simulated controller buttons. This run starts in Slovak and checks both languages.
 
+Courses flies all four [stamp runs](post-office.md), flies a rematch on each route, checks that delivery progress is untouched and expects 43 images. The editor flags are `-CopperCourses -CopperFrames`. The titles use `-CopperSK` or `-CopperEN` and the optional `-CopperLarge` switch. Keys also enters a course through menu input, checks the route map with a simulated controller button, then reloads the previous delivery from the isolated input-test file.
+
 Each take uses a new directory under `test-results` or the explicit `-Out` destination. Exit status zero means the requested checks passed. The runner also checks that the requested images were produced.
 
 ## Prepare a release ZIP
 
 ```powershell
-$zip = Join-Path $PWD 'dist-win/Copperwake-Win64.zip'
+$zip = Join-Path $PWD 'dist-win/Copperwake-Windows-1.1.0.zip'
 ./Scripts/Archive.ps1 -Package $archive -Zip $zip
 ```
 

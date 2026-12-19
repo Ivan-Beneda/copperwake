@@ -11,14 +11,91 @@ FString Voyage::captureId() const
     return FString::Printf(TEXT("CW%d%s%s"),take,trial?TEXT("Moon"):TEXT(""),sideTrips?TEXT("Aster"):TEXT("Copper"));
 }
 
+// The rematch waits one ferry period before setting off. Each moving pad
+// should then be in exactly the same place as on the recorded flight.
+constexpr int RaceDelay[RunCount] {30,159,171,147};
+
 void Voyage::guide()
 {
     if (frame<0) return;
-    if (!frame) depart(Progress{},trial);
+    if (courseTest)
+    {
+        if (!frame) startRun(0);
+        if (finishFrame && frame-finishFrame>39 && (!race || trip.course+1<RunCount))
+        {
+            finishFrame=0;
+            execute(race?Task::NextRun:Task::Race);
+        }
+        if (sheet!=Page::Play) return;
+        birdInput();
+        // The exhibition presses the same centre-camera action on each turn.
+        showTurn=frame==runFrame || (trip.pad>=0 && trip.pad==trip.checkpoint() &&
+                     trip.stamped>0 && trip.pad!=trip.nextPost() && trip.motion<.57);
+    }
+    else if (!frame) depart(Progress{},trial);
     for (int i=0;i<4;++i)
     {
-        trip.tick(navigator.drive(trip));
+        const bool wait=courseTest && race && frame-runFrame<RaceDelay[trip.course];
+        trip.tick(wait?Controls{}:navigator.drive(trip));
+        if (courseTest) currentTrace.push(trip);
         events|=trip.events;
+    }
+}
+
+void Voyage::checkRuns()
+{
+    const auto shot=[&](const FString& label)
+    {
+        if (stills && inWorld)
+            FScreenshotRequest::RequestScreenshot(
+                FString::Printf(TEXT("CW%dRun%d%s.png"),take,trip.course+1,*label),false,false);
+    };
+    if (frame<0)
+    {
+        if (frame==-12) shot(TEXT("Office"));
+        return;
+    }
+    const int index=trip.course;
+    if (index<0 || frame-runFrame>1300 || ledger.available || ledger.best.fastest || ledger.best.night)
+    {
+        FPlatformMisc::RequestExitWithStatus(false,31);
+        return;
+    }
+    const int since=frame-runFrame;
+    if (race)
+    {
+        if ((since==12 && (showBird || !controller)) || (since==18 && (!showBird || controller)))
+        {
+            FPlatformMisc::RequestExitWithStatus(false,33);
+            return;
+        }
+        if (since==33) shot(TEXT("Race"));
+        if ((events&Stamp) && trip.stamped==1) shot(TEXT("Split"));
+    }
+    else
+    {
+        if (since==14) shot(TEXT("Start"));
+        if ((events&Stamp) && !trip.posted()) shot(FString::Printf(TEXT("Stop%02d"),trip.stamped));
+        if (events&Ring) shot(TEXT("Halo"));
+    }
+    if (!trip.posted()) return;
+    if (!finishFrame)
+    {
+        const auto& p=trip.save;
+        const int offset=race?RaceDelay[index]*4:0;
+        const bool ok=sheet==Page::Receipt && valid(p) && count(p.rings)==(index?1:0) &&
+                      !p.shards && !p.rescues && bestRun[index]==p.ticks-offset && bestGrade[index]==3 &&
+                      difference==offset && fastTrace[index].ready() && fastTrace[index].duration==bestRun[index];
+        UE_LOG(LogTemp,Display,TEXT("COPPER: run %d, %d stamps in %d ticks, result %d"),
+               index+1,trip.stamped,p.ticks,int(ok));
+        if (!ok) { FPlatformMisc::RequestExitWithStatus(false,32); return; }
+        finishFrame=frame;
+    }
+    if (frame-finishFrame==14) shot(race?TEXT("RaceReceipt"):TEXT("Receipt"));
+    if (frame-finishFrame>39 && race && index==RunCount-1)
+    {
+        UE_LOG(LogTemp,Display,TEXT("COPPER: four courses and four rematches passed with separate records"));
+        FPlatformMisc::RequestExit(false);
     }
 }
 
@@ -71,7 +148,7 @@ void Voyage::checkRoute()
 
 void Voyage::inject()
 {
-    if (!ready || !keyTest) return;
+    if (!ready || (!keyTest && !courseTest)) return;
     const int next=frame+1;
     auto button=[&](FKey key,int start,int length=1)
     {
@@ -79,6 +156,15 @@ void Voyage::inject()
         const bool held=next==start;
         player->InputKey(FInputKeyEventArgs::CreateSimulated(key,held?IE_Pressed:IE_Released,held?1.f:0.f));
     };
+    if (courseTest)
+    {
+        if (race)
+        {
+            button(EKeys::Gamepad_FaceButton_Top,runFrame+9);
+            button(EKeys::G,runFrame+15);
+        }
+        return;
+    }
     button(EKeys::L,10);
     button(EKeys::Down,16);
     button(EKeys::Enter,20);
@@ -124,6 +210,26 @@ void Voyage::inject()
     button(EKeys::Gamepad_Special_Left,269);
     button(EKeys::Gamepad_FaceButton_Bottom,272,12);
     button(EKeys::Tab,285);
+    button(EKeys::Tab,292);
+    button(EKeys::Escape,296);
+    for (int i=0;i<5;++i) button(EKeys::Down,300+3*i);
+    button(EKeys::Enter,316);
+    button(EKeys::Up,321);
+    button(EKeys::Up,324);
+    button(EKeys::Enter,328);
+    for (int i=0;i<3;++i) button(EKeys::Down,333+3*i);
+    button(EKeys::Enter,343);
+    button(EKeys::C,347);
+    button(EKeys::Gamepad_Special_Left,351);
+    button(EKeys::Escape,357);
+    button(EKeys::Gamepad_Special_Right,361);
+    for (int i=0;i<5;++i) button(EKeys::Down,366+3*i);
+    button(EKeys::Enter,382);
+    button(EKeys::Enter,388);
+    button(EKeys::T,395);
+    button(EKeys::Escape,399);
+    for (int i=0;i<5;++i) button(EKeys::Down,403+3*i);
+    button(EKeys::Enter,419);
 }
 
 void Voyage::checkKeys()
@@ -164,8 +270,31 @@ void Voyage::checkKeys()
         case 267: ok=sheet==Page::Journal && controller; break;
         case 280: ok=sheet==Page::Play && controller && trip.pad<0 && trip.feet.z>.956; break;
         case 287: ok=sheet==Page::Journal && !controller; break;
-        case 290:
-            UE_LOG(LogTemp,Display,TEXT("COPPER: input, language, menus, pause, orbit, jump, recall, save, photo mode and gamepad buttons passed"));
+        case 318: ok=sheet==Page::Cover && ledger.resume(); break;
+        case 330: ok=sheet==Page::PostOffice; break;
+        case 341: ok=sheet==Page::PostOffice && selected==3; break;
+        case 349: ok=sheet==Page::Play && trip.course==3 && trip.pad==15; break;
+        case 354: ok=sheet==Page::Journal && controller && trip.course==3; break;
+        case 365: ok=sheet==Page::Pause && trip.training(); break;
+        case 385:
+        {
+            Ledger checkup;
+            checkup.read(false,true);
+            ok=sheet==Page::Cover && checkup.resume() && ledger.resume() && checkup.last.passage==0 &&
+               checkup.last.rescues==1 && checkup.last.ticks==ledger.last.ticks && !checkup.best.fastest;
+            break;
+        }
+        case 392: ok=sheet==Page::Play && !trip.training() && trip.pad==0 && trip.save.rescues==1; break;
+        case 397: ok=sheet==Page::Play && !controller && sizeChosen; break;
+        case 421:
+            // Preview the longest possible title menu, in memory only.
+            ok=sheet==Page::Cover && ledger.resume();
+            ledger.best.fastest=4300;
+            layout();
+            break;
+        case 427: ok=buttons.Num()==7; break;
+        case 433:
+            UE_LOG(LogTemp,Display,TEXT("COPPER: input, language, menus, pause, orbit, jump, recall, save, photo mode, gamepad and stamp run isolation passed"));
             FPlatformMisc::RequestExit(false);
             return;
         default: return;

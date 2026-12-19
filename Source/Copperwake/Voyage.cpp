@@ -18,11 +18,13 @@ bool Voyage::open(ACopperController* owner)
     cinema=FParse::Param(flags,TEXT("CopperClean")) || postcards;
     sideTrips=FParse::Param(flags,TEXT("CopperAll"));
     keyTest=FParse::Param(flags,TEXT("CopperKeys"));
-    testing=FParse::Param(flags,TEXT("CopperCheck")) || stills || film || keyTest || postcards;
+    courseTest=FParse::Param(flags,TEXT("CopperCourses")) && !keyTest && !film && !postcards;
+    testing=FParse::Param(flags,TEXT("CopperCheck")) || stills || film || keyTest || postcards || courseTest;
+    large=FParse::Param(flags,TEXT("CopperLarge"));
     inWorld=!FParse::Param(flags,TEXT("nullrhi"));
     hidden=testing || !inWorld || FParse::Param(flags,TEXT("RenderOffscreen"));
     FParse::Value(flags,TEXT("CopperTake="),take);
-    trial=testing && !keyTest && FParse::Param(flags,TEXT("CopperNight"));
+    trial=testing && !keyTest && !courseTest && FParse::Param(flags,TEXT("CopperNight"));
     navigator=Wayfinder(sideTrips);
     if (testing && !keyTest) frame=-71;
     ledger.read(testing,keyTest);
@@ -44,13 +46,13 @@ bool Voyage::open(ACopperController* owner)
     const bool audio=inWorld && !FParse::Param(flags,TEXT("nosound"));
     sound.open(owner,audio,film);
     ready=true;
-    change(trial?Page::Night:Page::Cover);
+    change(courseTest?Page::PostOffice:trial?Page::Night:Page::Cover);
     return true;
 }
 
 void Voyage::close()
 {
-    if (ready && !testing && session && !trip.completed() && !trip.night) ledger.remember(trip.save);
+    if (ready && !testing && session && !trip.training() && !trip.completed() && !trip.night) ledger.remember(trip.save);
     ready=false;
     sound.close();
     if (inWorld) { scene.close(); page.close(); }
@@ -58,6 +60,7 @@ void Voyage::close()
 
 void Voyage::remember()
 {
+    if (trip.training()) return;
     if (trip.night)
     {
         if (trip.completed()) ledger.finishNight(trip.save);
@@ -96,6 +99,12 @@ void Voyage::handle(double dt)
              pressed(EKeys::W) || pressed(EKeys::A) || pressed(EKeys::S) || pressed(EKeys::D) ||
              pressed(EKeys::E) || pressed(EKeys::SpaceBar))
         controller=false;
+    if (pressed(EKeys::T) && sheet!=Page::Photo)
+    {
+        execute(Task::Large);
+        controller=false;
+        sound.click(false);
+    }
     if (sheet==Page::Photo)
     {
         photoInput(dt);
@@ -113,6 +122,7 @@ void Voyage::handle(double dt)
     {
         trip.relaxed=ledger.settings.assist;
         trip.tick(queued);
+        if (trip.training()) currentTrace.push(trip);
         events|=trip.events;
         const Point move=queued.movement;
         const bool glide=queued.hold;
@@ -128,7 +138,25 @@ void Voyage::beforeRender(double dt)
     promptTime=towards(promptTime,0,dt);
     received=towards(received,0,dt);
     flash=towards(flash,0,dt);
-    if (events&(Pickup|Ring)) received=.48;
+    if (events&(Pickup|Ring|Stamp)) received=.48;
+    if (events&Stamp)
+    {
+        promptTime=0;
+        if (race)
+        {
+            difference=trip.stampTick-fastTrace[trip.course].splits[trip.stamped-1];
+            if (!trip.posted()) signal(splitMessage(),difference<=0?Paper::Mint:Paper::Gold,.87);
+        }
+        if (trip.posted())
+        {
+            fastTrace[trip.course].offer(currentTrace);
+            auto& record=bestRun[trip.course];
+            if (!record || record>trip.save.ticks) record=trip.save.ticks;
+            auto& rank=bestGrade[trip.course];
+            rank=FMath::Max(rank,trip.grade());
+            change(Page::Receipt);
+        }
+    }
     if (events&Miss)
     {
         signal(trip.save.notes?say(TEXT("Pokračuj druhým tónom"),TEXT("Continue with the second note")):
@@ -193,10 +221,15 @@ void Voyage::update(double dt)
     entered+=dt;
     if (!paused) beforeRender(dt);
     if (inWorld && !paused)
+    {
+        const auto* rival=trip.training() && race && showBird && !trip.posted()?&fastTrace[trip.course]:nullptr;
+        scene.bird(rival,trip,ledger.settings.steady);
         scene.show(trip,seconds,playTime,!session,ledger.settings.steady,turnBy,tiltBy,showTurn,sheet==Page::Night);
+    }
     sound.update(trip,ledger.settings,!session,paused);
     if (postcards && inWorld) postcard();
     if (keyTest) checkKeys();
+    else if (courseTest) checkRuns();
     else if (testing) checkRoute();
 }
 

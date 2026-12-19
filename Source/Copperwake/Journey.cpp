@@ -104,9 +104,45 @@ void Journey::begin(const Progress& route,bool moonlight)
     events = 0;
 }
 
+bool Journey::beginRun(int index)
+{
+    if (index < 0 || index >= RunCount) return false;
+    Progress start;
+    start.passage = index;
+    start.camp = Runs[index].start;
+    if (index == 3) start.bands = 0;
+    begin(start);
+    course = index;
+    return true;
+}
+
+int Journey::checkpoint() const
+{
+    return training() && stamped ? Runs[course].stops[stamped-1] : save.camp;
+}
+
+int Journey::nextPost() const
+{
+    return training() && !posted() ? Runs[course].stops[stamped] : checkpoint();
+}
+
+bool Journey::needsGate() const
+{
+    return course > 0 && stamped == Runs[course].gateLeg && !(save.rings & (1u << (course-1)));
+}
+
+int Journey::grade() const
+{
+    if (!posted()) return 0;
+    if (save.rescues) return 1;
+    return save.ticks <= Runs[course].parSeconds * Hertz ? 3 : 2;
+}
+
 void Journey::restore()
 {
-    pad = departed = save.camp;
+    pad = departed = checkpoint();
+    dwell = 0;
+    if (course > 0 && stamped == Runs[course].gateLeg) save.rings = 0;
     feet = spawn(pad);
     velocity = {};
     yaw = 0;
@@ -142,7 +178,7 @@ void Journey::land(int on)
     spread = boosted = false;
     grace = relaxed ? .202 : Coast;
     clearance = feet.z;
-    if (on > save.camp && restingPlace(on))
+    if (!training() && on > save.camp && restingPlace(on))
     {
         save.camp = on;
         events |= Saved;
@@ -227,7 +263,7 @@ void Journey::footwork(const Controls& action, Point previousPlatform)
 
 void Journey::collect(Point old)
 {
-    for (int i = 0; i < ShardCount; ++i)
+    for (int i = 0; !training() && i < ShardCount; ++i)
     {
         const auto bit = 1u << i;
         if ((save.shards & bit) || !present(Shards[i].floor)) continue;
@@ -241,6 +277,7 @@ void Journey::collect(Point old)
     }
     for (int i = 0; i < GateCount; ++i)
     {
+        if (training() && (!needsGate() || course != i + 1)) continue;
         if (save.passage<=i || (save.rings & (1u << i))) continue;
         const Halo& halo = Halos[i];
         const Point n {std::cos(halo.yaw), std::sin(halo.yaw), 0};
@@ -252,7 +289,7 @@ void Journey::collect(Point old)
                 save.rings |= 1u << i;
                 events |= Ring;
             }
-            else if (night && save.passage==i+1)
+            else if ((night || training()) && save.passage==i+1)
             {
                 events |= GateMiss;
                 recall();
@@ -278,8 +315,25 @@ int Journey::below() const
     return id;
 }
 
+void Journey::stamp()
+{
+    if (pad != nextPost() || needsGate() || (feet - objective()).along() > StampRadius)
+    {
+        dwell = 0;
+        return;
+    }
+    if (++dwell < StampTicks) return;
+    dwell = 0;
+    ++stamped;
+    stampTick = save.ticks;
+    events |= Stamp;
+    reach = .41;
+    if (posted()) velocity = {};
+}
+
 int Journey::nearbyNote() const
 {
+    if (training()) return -1;
     if (pad == 10 && save.passage == 1)
         for (int i = 0; i < 3; ++i)
             if ((Pedals[i] - feet).along() < 1.199) return i;
@@ -288,6 +342,7 @@ int Journey::nearbyNote() const
 
 bool Journey::canUse() const
 {
+    if (training()) return false;
     switch (save.passage)
     {
         case 0: return pad == 3 && (Beacon - feet).along() < 1.875;
@@ -406,7 +461,7 @@ void Journey::animate(Point oldVelocity)
 void Journey::tick(const Controls& action)
 {
     events = 0;
-    if (expired()) return;
+    if (expired() || posted()) return;
     elapsed += Step;
     reach = towards(reach, 0, Step);
     squash = towards(squash, 0, Step * 4.81);
@@ -429,7 +484,8 @@ void Journey::tick(const Controls& action)
     if (rescue <= 0)
     {
         collect(old);
-        if (action.use) activate();
+        if (training() && rescue <= 0) stamp();
+        else if (action.use) activate();
     }
     animate(before);
 }

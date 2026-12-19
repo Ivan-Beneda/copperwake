@@ -71,6 +71,12 @@ Point Journey::spawn(int id) const
 
 Point Journey::objective() const
 {
+    if (training())
+    {
+        const int stop = nextPost();
+        // Keep the landing stamp just in front of station instruments.
+        return Islands[stop].kind == Surface::Vault ? spawn(stop) : platform(stop);
+    }
     switch (save.passage)
     {
         case 0: return Beacon;

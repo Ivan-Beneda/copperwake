@@ -4,7 +4,7 @@ Pip carries the last ray of dawn in a sealed envelope. Jump between the observat
 
 **Windows · Unreal Engine 5.9 · C++ · Single player · Slovensky / English**
 
-[Windows releases](https://github.com/Ivan-Beneda/copperwake/releases) · [Slovenský návod](docs/sk.md) · [Build and capture](docs/build.md) · [How it works](docs/design.md) · [Verification](docs/verification.md)
+[Windows releases](https://github.com/Ivan-Beneda/copperwake/releases) · [Slovenský návod](docs/sk.md) · [Build and capture](docs/build.md) · [How it works](docs/design.md) · [Stamp runs](docs/post-office.md) · [Verification](docs/verification.md)
 
 ![Pip flying over the observatory islands](docs/preview.webp)
 
@@ -31,7 +31,8 @@ This short platform adventure introduces a move or puzzle at each of its four st
 | Jump, hold to glide, release to land | Space | A |
 | Interact | E | X |
 | Recall to the last safe landing | R | LB |
-| Read the flight log | Tab | View |
+| Read the flight log or route map | Tab | View |
+| Larger flight text | T | Options |
 | Enter photo mode | P | D-pad up |
 | Pause | Esc | Menu |
 
@@ -40,6 +41,18 @@ Tap for the first short jumps. At a long gap, run to the edge, jump and keep hol
 In the garden, stand on the numbered chimes and play them in the order shown. At the clock, A and D select a ring. E turns that ring and its neighbour. H suggests the next turn, R resets the rings and Esc steps away.
 
 ![A letter from the sky post](docs/courier.webp)
+
+## Stamp runs
+
+Lea needs ribbon for a swallow's nest. Teo's ferry is waiting for its bell. Ina has lost a minute from the clock tower. Zora would like to write to a star. Each letter gives Pip a short, repeatable route through one part of the valley.
+
+Choose **Stamp runs** on the title screen. Press **C** or **RB** to face the winged envelope, land in its brass circle and pause for the seal. Use **Tab** to trace the route. A fall or **R** returns you to the last stamp, even if it is riding a ferry. Cross the glowing halo before landing on a long leg.
+
+![The post run above the clouds](docs/post-run.webp)
+
+All four runs are available immediately. Finish for a copper seal, fly without recalls for silver or beat the target without recalls for gold. There is no time limit. Seals and records last until you quit. Your daytime journey and Moon Post record stay separate.
+
+Finish a clean run to unlock **Race the paper swallow** on the receipt. The folded bird follows the route you actually flew. Each stamp shows your lead or deficit against your fastest clean time. Press **G** or **Y** to hide the bird and keep the splits. See [the route table and design notes](docs/post-office.md).
 
 ## Moon Post
 

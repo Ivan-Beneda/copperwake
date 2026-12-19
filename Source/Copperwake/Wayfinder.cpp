@@ -41,7 +41,7 @@ Point forecast(const Journey& s, int id)
 Controls Wayfinder::drive(const Journey& s)
 {
     Controls a;
-    if (s.completed() || s.rescue > 0) return a;
+    if (s.completed() || s.posted() || s.rescue > 0) return a;
     if (s.arranging)
     {
         if (++keyTime < 58) return a;
@@ -71,7 +71,12 @@ Controls Wayfinder::drive(const Journey& s)
     soaring = false;
     destination = s.pad;
     if (s.turning > .254 || (s.pad == 0 && standing < 61)) return a;
-    if (detours)
+    if (s.training() && s.pad == s.nextPost())
+    {
+        a.movement = steering(s.feet, s.objective());
+        return a;
+    }
+    if (detours && !s.training())
     {
         for (int i = 0; i < ShardCount; ++i)
         {
@@ -82,8 +87,8 @@ Controls Wayfinder::drive(const Journey& s)
             }
         }
     }
-    if ((s.pad == 3 && s.save.passage == 0) || (s.pad == 10 && s.save.passage == 1) ||
-        (s.pad == 15 && s.save.passage == 2) || (s.pad == 20 && s.save.passage == 3))
+    if (!s.training() && ((s.pad == 3 && s.save.passage == 0) || (s.pad == 10 && s.save.passage == 1) ||
+        (s.pad == 15 && s.save.passage == 2) || (s.pad == 20 && s.save.passage == 3)))
     {
         Point focus = s.objective();
         if (s.pad != 10) focus.x -= 1.012;
@@ -97,7 +102,7 @@ Controls Wayfinder::drive(const Journey& s)
         return a;
     }
 
-    destination = route(s, detours);
+    destination = s.training() ? s.nextPost() : route(s, detours);
     const Point target = forecast(s, destination);
     const Point origin = s.platform(s.pad);
     const Point delta = (target - s.feet).ground();

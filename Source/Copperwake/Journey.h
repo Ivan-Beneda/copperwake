@@ -16,6 +16,23 @@ constexpr int ShardCount = 20;
 constexpr int GateCount = 3;
 constexpr int NightSeconds = 90;
 constexpr int ExtraSeconds = 4;
+constexpr int RunCount = 4;
+constexpr int StampTicks = 14;
+constexpr double StampRadius = 1.04;
+
+// A stamp run borrows the islands and movement of a delivery. A gate applies
+// to one specific leg, even when the route later doubles back to the same pad.
+struct PostalRun
+{
+    int start, length, gateLeg, parSeconds;
+    std::array<int,7> stops;
+};
+inline constexpr std::array<PostalRun,RunCount> Runs {{
+    { 0,4,-1,12, { 1,21, 2, 3}},
+    { 7,5, 0,15, { 8,22, 8, 9,10}},
+    {10,7, 1,20, {11,12,23,12,13,14,15}},
+    {15,7, 2,22, {16,17,18,24,18,19,20}}
+}};
 
 struct Point
 {
@@ -86,7 +103,7 @@ enum Event : std::uint32_t
     Pickup = 1 << 4, Chime = 1 << 5, Miss = 1 << 6, Activate = 1 << 7,
     Saved = 1 << 8, Recover = 1 << 9, Reappear = 1 << 10, Finish = 1 << 11,
     Engage = 1 << 12, Rotate = 1 << 13, Ring = 1 << 14, Hint = 1 << 15,
-    Cancel = 1 << 16, StepSound = 1 << 17, GateMiss = 1 << 18
+    Cancel = 1 << 16, StepSound = 1 << 17, GateMiss = 1 << 18, Stamp = 1 << 19
 };
 
 struct Controls
@@ -133,6 +150,14 @@ public:
     bool spread = false, arranging = false, boosted = false, relaxed = false;
 
     bool night = false;
+    int course = -1, stamped = 0, dwell = 0, stampTick = 0;
+    bool training() const { return course >= 0; }
+    bool posted() const { return training() && stamped == Runs[course].length; }
+    int checkpoint() const;
+    int nextPost() const;
+    bool needsGate() const;
+    bool beginRun(int index);
+    int grade() const;
     Journey();
     void begin(const Progress& route, bool moonlight=false);
     void tick(const Controls& action);
@@ -154,6 +179,7 @@ private:
     void footwork(const Controls& action, Point previousPlatform);
     void land(int on);
     void activate();
+    void stamp();
     void console(const Controls& action);
     void collect(Point old);
     void recall();

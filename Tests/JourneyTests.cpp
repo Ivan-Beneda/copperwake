@@ -1,4 +1,5 @@
 #include "Journey.h"
+#include "FlightTrace.h"
 #include "Wayfinder.h"
 #include "Score.h"
 #include "../art/hero/PoseChecks.h"
@@ -191,6 +192,185 @@ static void humanTiming()
     std::cout << "12 opening timings and the assisted first glide passed\n";
 }
 
+static Controls digitalInput(const Journey& s, Wayfinder& pilot)
+{
+    auto a=pilot.drive(s);
+    const int goal=pilot.target();
+    const auto glide=[](int start)
+    {
+        return start==7 || start==11 || start==17 || start==19;
+    };
+    if (s.pad>=0 && goal>=0 && goal!=s.pad && !s.arranging &&
+        s.turning<=0 && !(s.pad>=3 && s.pad<7))
+    {
+        const Point d=(s.platform(goal,.7)-s.feet).ground();
+        const double rim=Islands[s.pad].radius-(s.feet-s.platform(s.pad)).along();
+        const bool ready=d.along()<4.25 || rim<(glide(s.pad)?1.26:.708);
+        if (ready && d.unit().dot(s.velocity.ground().unit())>.69) a.press=true;
+        if (a.press) a.hold=true;
+    }
+    if (s.pad<0)
+        a.hold=glide(s.departed) ? (s.feet-s.platform(goal)).along()>1.277 : s.air<.224;
+    auto key=[](double value){ return std::abs(value)>.359 ? (value<0 ? -1. : 1.) : 0.; };
+    if (a.movement.along()>.433) a.movement={key(a.movement.x),key(a.movement.y),0};
+    else a.movement={};
+    return a;
+}
+
+static void swallow()
+{
+    int total=0;
+    for (int course=0;course<RunCount;++course)
+    {
+        FlightTrace reference;
+        for (int delay : {0,70,FlightTrace::Capacity*7})
+        {
+            Wayfinder pilot;
+            Journey flight;
+            flight.beginRun(course);
+            FlightTrace trace;
+            trace.begin(flight);
+            std::vector<Point> truth{flight.feet};
+            int marks=0;
+            while (!flight.posted() && flight.save.ticks<delay+5000 && !flight.rescue)
+            {
+                if (flight.save.ticks<delay) flight.tick({});
+                else flight.tick(pilot.drive(flight));
+                trace.push(flight);
+                truth.push_back(flight.feet);
+                if (flight.events&Stamp)
+                {
+                    require(trace.splits[marks]==flight.save.ticks,"split tick includes the actual stamp");
+                    ++marks;
+                }
+            }
+            require(trace.ready() && marks==Runs[course].length && trace.splits[marks-1]==trace.duration,
+                    "recorded a clean flight");
+            require(trace.samples()<=FlightTrace::Capacity,"bounded replay samples");
+            for (int i=0;i<=trace.duration;++i)
+            {
+                const double margin=(delay>6000)?.46:.224;
+                require((truth[i]-trace.at(i)).length()<margin,"interpolation error stays local");
+                ++total;
+            }
+            require((truth.back()-trace.at(trace.duration+80)).length()<.001 &&
+                    (truth.front()-trace.at(-40)).length()<.001,"clamped playback");
+            require(reference.offer(trace)==(delay==0),"only a faster route replaces the recording");
+        }
+        Journey retry;
+        retry.beginRun(course);
+        FlightTrace broken;
+        broken.begin(retry);
+        Controls back;
+        back.recall=true;
+        retry.tick(back);
+        broken.push(retry);
+        Wayfinder pilot;
+        while (!retry.posted() && retry.save.ticks<5000)
+        {
+            retry.tick(pilot.drive(retry));
+            broken.push(retry);
+        }
+        require(retry.posted() && !broken.ready() && !reference.offer(broken),
+                "a recall never records a teleport or replaces the clean run");
+    }
+    std::cout << total << " paper swallow positions compared, including slow attempts and recalls\n";
+}
+
+static void stampRuns()
+{
+    Journey s;
+    require(!s.beginRun(-1) && !s.beginRun(RunCount) && !s.training(), "run bounds");
+    int total=0;
+    for (int routeId=0;routeId<RunCount;++routeId)
+    {
+        const auto& routeInfo=Runs[routeId];
+        total+=routeInfo.length;
+        for (int cadence : {1,4,10})
+        for (bool relaxed : {false,true})
+        {
+            Wayfinder pilot;
+            require(s.beginRun(routeId) && s.pad==routeInfo.start, "route starts at the right post");
+            s.relaxed=relaxed;
+            int marks=0, ringsSeen=0;
+            for (int n=0;n<6000 && !s.posted() && !s.rescue;n+=cadence)
+            {
+                auto a=cadence==1 ? pilot.drive(s) : digitalInput(s,pilot);
+                for (int tick=0;tick<cadence && !s.posted() && !s.rescue;++tick)
+                {
+                    a.use=true; // old station switches must stay inert during practice
+                    const int target=s.nextPost();
+                    s.tick(a);
+                    a.press=false;
+                    if (s.events & Stamp)
+                    {
+                        require(target==routeInfo.stops[marks] && target==s.pad &&
+                                s.stamped==marks+1 && s.checkpoint()==target, "ordered stamps only");
+                        ++marks;
+                        Journey recovery=s;
+                        if (!s.posted())
+                        {
+                            Controls back;
+                            back.recall=true;
+                            recovery.tick(back);
+                            for(int k=0;k<110 && recovery.rescue>0;++k) recovery.tick({});
+                            require(recovery.pad==target && recovery.save.rescues==1 &&
+                                    recovery.stamped==marks && recovery.nextPost()==s.nextPost() &&
+                                    (recovery.feet-recovery.spawn(target)).length()<.001, "return to last stamp");
+                        }
+                    }
+                    if (s.events & Ring) ++ringsSeen;
+                    require(valid(s.save) && s.save.passage==routeId && !s.save.shards && !s.canUse() &&
+                            !(s.events & (Finish|Pickup|Saved|Activate)), "delivery progress isolated");
+                }
+            }
+            if (!s.posted() || s.grade()!=3 || s.save.rescues)
+                std::cerr << "Run " << routeId << " cadence " << cadence << " assist " << relaxed
+                          << " stamps " << marks << " pad " << s.pad << " target " << s.nextPost()
+                          << " ticks " << s.save.ticks << '\n';
+            require(s.posted() && marks==routeInfo.length && !s.save.rescues && s.grade()==3,
+                    "stamp run at pace");
+            require(ringsSeen==(routeId>0 ? 1 : 0), "required flight gate");
+            const int duration=s.save.ticks;
+            if (cadence==1 && !relaxed)
+                std::cout << "Run " << routeId+1 << " " << duration << " ticks, " << marks << " stamps\n";
+            s.tick(Controls{{1,0,0},true,true});
+            require(s.save.ticks==duration && !s.events, "single receipt and stopped watch");
+            s.save.ticks=(routeInfo.parSeconds+1)*Hertz;
+            require(s.grade()==2 && !s.expired(), "no deadline");
+            ++s.save.rescues;
+            require(s.grade()==1, "completion after retries");
+        }
+    }
+    require(total==23,"stamp count");
+    s.beginRun(0);
+    s.pad=21;
+    s.feet=s.platform(21);
+    for(int k=0;k<2*StampTicks;++k) s.tick({});
+    require(!s.stamped,"cannot skip an earlier stop");
+    s.pad=1;
+    s.feet=s.platform(1);
+    for (int k=1;k<StampTicks;++k) s.tick({});
+    require(!s.stamped && s.dwell==StampTicks-1,"a single touch is not enough");
+    s.feet.y+=1.2;
+    s.tick({});
+    require(!s.stamped && !s.dwell,"must remain inside the mark");
+    s.beginRun(1);
+    s.feet=Halos[0].centre+Point{-.103,-2.36,0};
+    s.velocity={5.84,0,0};
+    s.pad=-1;
+    s.tick(Controls{{1,0,0},false,true});
+    require((s.events & GateMiss) && s.rescue>0 && s.needsGate(), "missed hoop returns to launch");
+    s.beginRun(1);
+    s.pad=8;
+    s.feet=s.platform(8);
+    for(int k=0;k<2*StampTicks;++k) s.tick({});
+    require(!s.stamped && s.needsGate(),"cannot bypass the required hoop");
+    s.begin(Progress{1,7});
+    require(!s.training() && s.pad==7 && !s.stamped,"return to a standard delivery");
+    std::cout << "23 stamps, three gates and 24 input runs passed\n";
+}
+
 static void digitalControls()
 {
     // Use only keyboard-like input: eight directions or stop, an edge
@@ -207,26 +387,7 @@ static void digitalControls()
         s.relaxed=relaxed;
         for (int i=0;i<21600 && !s.completed() && !s.expired() && !s.rescue;i+=cadence)
         {
-            auto a=pilot.drive(s);
-            const int goal=pilot.target();
-            const auto glide=[](int start)
-            {
-                return start==7 || start==11 || start==17 || start==19;
-            };
-            if (s.pad>=0 && goal>=0 && goal!=s.pad && !s.arranging &&
-                s.turning<=0 && !(s.pad>=3 && s.pad<7))
-            {
-                const Point d=(s.platform(goal,.7)-s.feet).ground();
-                const double rim=Islands[s.pad].radius-(s.feet-s.platform(s.pad)).along();
-                const bool ready=d.along()<4.25 || rim<(glide(s.pad)?1.26:.708);
-                if (ready && d.unit().dot(s.velocity.ground().unit())>.69) a.press=true;
-                if (a.press) a.hold=true;
-            }
-            if (s.pad<0)
-                a.hold=glide(s.departed) ? (s.feet-s.platform(goal)).along()>1.277 : s.air<.224;
-            auto key=[](double value){ return std::abs(value)>.359 ? (value<0 ? -1. : 1.) : 0.; };
-            if (a.movement.along()>.433) a.movement={key(a.movement.x),key(a.movement.y),0};
-            else a.movement={};
+            auto a=digitalInput(s,pilot);
             for (int tick=0;tick<cadence && !s.completed() && !s.rescue;++tick)
             {
                 s.tick(a);
@@ -301,6 +462,47 @@ static void nightRoute()
     std::cout << "Moon Post clock, bonus time and missed halo passed\n";
 }
 
+static void stampSounds()
+{
+    int peak=0,distinct=0;
+    for (int id=0;id<RunCount;++id)
+    {
+        Score full,quiet;
+        Journey s;
+        Wayfinder pilot;
+        s.beginRun(id);
+        int tail=0;
+        int64_t change=0;
+        for (int frame=0;frame<800 && tail<40;++frame)
+        {
+            bool strike=false;
+            for (int i=0;i<4 && !s.posted();++i)
+            {
+                s.tick(pilot.drive(s));
+                full.play(s,s.events);
+                quiet.play(s,s.events & ~Stamp);
+                strike|=bool(s.events & Stamp);
+            }
+            if (s.posted()) ++tail;
+            std::array<int16_t,Score::Rate/15> a,b;
+            full.mix(a.data(),Score::Rate/30,.6,.8,id,s.wing,s.posted());
+            quiet.mix(b.data(),Score::Rate/30,.6,.8,id,s.wing,s.posted());
+            int64_t delta=0;
+            for (std::size_t i=0;i<a.size();++i)
+            {
+                const int v=std::abs(int(a[i]));
+                if(v>peak) peak=v;
+                delta+=std::abs(int(a[i])-int(b[i]));
+            }
+            if (strike && delta>5000) ++distinct;
+            change+=delta;
+        }
+        require(s.posted() && tail==40 && change>10000000,"stamp cues audible in the PCM mix");
+    }
+    require(distinct==23 && peak>7000 && peak<30000,"23 cues with mix headroom");
+    std::cout << distinct << " stamp sounds, stereo peak " << peak << "\n";
+}
+
 static void music()
 {
     Score score;
@@ -344,6 +546,9 @@ int main()
     music();
     nightRoute();
     digitalControls();
+    stampRuns();
+    swallow();
+    stampSounds();
     std::vector<Progress> stops;
     const Journey ordinary = route({},false,&stops);
     const Journey complete = route({},true);

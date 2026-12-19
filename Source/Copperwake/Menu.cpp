@@ -96,8 +96,9 @@ void Voyage::layout()
     switch (sheet)
     {
         case Page::Cover:
-            at=ledger.resume() && ledger.best.fastest?338:359;
-            if (ledger.resume() && ledger.best.fastest) height=53;
+            at=ledger.resume() || ledger.best.fastest?337:359;
+            if (ledger.resume() && ledger.best.fastest) height=47;
+            else if (ledger.resume() || ledger.best.fastest) height=51;
             if (ledger.resume())
             {
                 item(Task::Resume,TEXT("Pokračovať"),TEXT("Continue"));
@@ -108,7 +109,34 @@ void Voyage::layout()
             if (ledger.best.fastest) item(Task::Night,TEXT("Nočná pošta"),TEXT("Moon Post"));
             item(Task::Help,TEXT("Letová príručka"),TEXT("Flight manual"));
             item(Task::Options,TEXT("Nastavenia"),TEXT("Options"));
+            item(Task::Routes,TEXT("Poštové trate"),TEXT("Stamp runs"));
             item(Task::Exit,TEXT("Ukončiť hru"),TEXT("Quit game"));
+            break;
+        case Page::PostOffice:
+        {
+            constexpr Task launches[RunCount] {Task::FirstRun,Task::SecondRun,Task::ThirdRun,Task::FourthRun};
+            width=603;
+            at=166;
+            height=53;
+            for (int i=0;i<RunCount;++i)
+            {
+                const FString name=FString::Printf(TEXT("0%d    "),i+1)+runTitle(i);
+                item(launches[i],*name,*name,bestRun[i]?dialTime(bestRun[i]):TEXT(""));
+            }
+            at=670;
+            width=248;
+            item(Task::Back,TEXT("Späť"),TEXT("Back"));
+            break;
+        }
+        case Page::Receipt:
+            at=530;
+            width=454;
+            height=49;
+            if (trip.course+1<RunCount) item(Task::NextRun,TEXT("Ďalšia trať"),TEXT("Next route"));
+            if (fastTrace[trip.course].ready())
+                item(Task::Race,TEXT("Predbehni lastovičku"),TEXT("Race the paper swallow"));
+            item(Task::RetryRun,TEXT("Zopakovať trať"),TEXT("Fly this route again"));
+            item(Task::Routes,TEXT("Vybrať inú trať"),TEXT("Choose a route"));
             break;
         case Page::Night:
             at=593;
@@ -129,11 +157,13 @@ void Voyage::layout()
         case Page::Pause:
             at=296;
             item(Task::Back,TEXT("Pokračovať"),TEXT("Resume"));
-            item(Task::Journal,TEXT("Letový denník"),TEXT("Flight log"));
+            item(Task::Journal,trip.training()?TEXT("Plán trate"):TEXT("Letový denník"),
+                 trip.training()?TEXT("Route map"):TEXT("Flight log"));
             item(Task::Help,TEXT("Letová príručka"),TEXT("Flight manual"));
             item(Task::Options,TEXT("Nastavenia"),TEXT("Options"));
             item(Task::Recall,TEXT("Návrat na plošinu"),TEXT("Recall to landing"));
             item(Task::Home,TEXT("Hlavné menu"),TEXT("Title screen"));
+            if (trip.training()) item(Task::RetryRun,TEXT("Zopakovať trať"),TEXT("Fly this route again"));
             break;
         case Page::Options:
         {
@@ -142,8 +172,8 @@ void Voyage::layout()
             {
                 return on ? say(TEXT("Zap."),TEXT("On")) : say(TEXT("Vyp."),TEXT("Off"));
             };
-            at=154;
-            height=52;
+            at=151;
+            height=47;
             width=604;
             item(Task::Language,TEXT("Jazyk"),TEXT("Language"),sk()?TEXT("Slovenčina"):TEXT("English"));
             item(Task::Score,TEXT("Hudba"),TEXT("Music"),FString::FromInt(p.score*10)+TEXT("%"));
@@ -154,6 +184,7 @@ void Voyage::layout()
             item(Task::Hints,TEXT("Rady počas letu"),TEXT("Flight tips"),state(p.tips));
             item(Task::Stopwatch,TEXT("Stopky"),TEXT("Stopwatch"),state(p.timer));
             item(Task::Assist,TEXT("Pomoc pri pristávaní"),TEXT("Landing assistance"),state(p.assist));
+            item(Task::Large,TEXT("Väčšie písmo v hre"),TEXT("Larger flight text"),state(bigger()));
             at=679;
             width=248;
             item(Task::Back,TEXT("Hotovo"),TEXT("Done"));
@@ -204,11 +235,20 @@ void Voyage::drawButtons()
             page.panel(x,y,w,h,6,Deep,.71);
         }
         const double px=x+(current?42:options?20:19);
-        const double size=options?21:24;
+        const bool roster=sheet==Page::PostOffice && i<RunCount;
+        const double size=options?(bigger()?23:21):(bigger()?26:24);
         if (!current && !options)
             page.lozenge(x+4,middle,3.8,Gold,.849);
-        page.print(item.label,px,middle-size*.48,size,tint,Font::Book,Edge::Left,1,w-(options?252:88));
-        if (!item.value.IsEmpty())
+        page.print(item.label,px,middle-size*.48,size,tint,Font::Book,Edge::Left,1,w-(options?252:roster?217:88));
+        if (roster)
+        {
+            if (bestGrade[i]) drawSeal(x+w-180,middle,16,bestGrade[i]);
+            const FString marks=FString::FromInt(Runs[i].length)+say(i==0?TEXT(" úseky"):TEXT(" úsekov"),TEXT(" stops"));
+            page.print(item.value.IsEmpty()?marks:item.value,x+w-53,middle-10,21,current?Paper::Ink:Gold,
+                       Font::Book,Edge::Right,1,112);
+            if (current) Menu::arrow(page,x+w-26,middle,tint);
+        }
+        else if (!item.value.IsEmpty())
         {
             page.print(item.value,x+w-111,middle-size*.48,size,current?Paper::Ink:Gold,
                        Font::Book,Edge::Middle,1,122);
@@ -216,6 +256,13 @@ void Voyage::drawButtons()
             Menu::arrow(page,x+w-27,middle,tint);
         }
         else if (current) Menu::arrow(page,x+w-26,middle,tint);
+        if (item.command==Task::Routes && sheet==Page::Cover)
+        {
+            page.rectangle(x+w-72,middle-9,28,18,current?Paper::Ink:Gold);
+            for (int side : {-1,1})
+                page.line(x+w-58+side*14,middle-9,x+w-58,middle+2,2,current?Gold:Night);
+            page.disc(x+w-58,middle+2,3.8,Coral);
+        }
         if (item.command==Task::Night)
         {
             page.disc(x+w-56,middle,12,current?Paper::Ink:Mint);
@@ -273,7 +320,8 @@ void Voyage::drawMenu()
 {
     using namespace Paper;
     const double x=Menu::margin(page),y=Menu::top(page);
-    const bool dense=sheet==Page::Options||sheet==Page::Help||sheet==Page::Journal;
+    const bool dense=sheet==Page::Options || sheet==Page::Help || sheet==Page::Journal ||
+                     sheet==Page::PostOffice || sheet==Page::Receipt;
     if (session) page.rectangle(0,0,page.w,page.h,Shade,.391);
     if (dense)
     {
@@ -285,10 +333,15 @@ void Voyage::drawMenu()
     else Menu::backdrop(page,limit(page.w*.899,1158,1492));
     switch (sheet)
     {
+        case Page::PostOffice:
+        case Page::Receipt:
+            drawPostOffice(x,y);
+            break;
         case Page::Pause:
             Menu::ornament(page,x,y+66,say(TEXT("LET POZASTAVENÝ"),TEXT("FLIGHT PAUSED")));
-            page.print(chapter(trip.save.passage),x,y+132,62,Ivory,Font::Display,Edge::Left,1,582);
-            page.print(job(trip.save.passage)+TEXT("    ·    ")+dialTime(trip.save.ticks),
+            page.print(trip.training()?runTitle(trip.course):chapter(trip.save.passage),x,y+132,62,Ivory,Font::Display,Edge::Left,1,582);
+            page.print((trip.training()?FString(say(TEXT("Pečiatky"),TEXT("Stamps")))+
+                       FString::Printf(TEXT("  %d / %d"),trip.stamped,Runs[trip.course].length):job(trip.save.passage))+TEXT("    ·    ")+dialTime(trip.save.ticks),
                        x,y+222,24,Gold,Font::Book,Edge::Left,1,551);
             break;
         case Page::Confirm:
@@ -346,10 +399,19 @@ void Voyage::drawMenu()
             if (buttons.IsValidIndex(selected) && buttons[selected].command==Task::Assist)
                 page.print(say(TEXT("Viac času na skok a automatické zloženie krídel."),
                                TEXT("Extra jump grace and automatic wing folding.")),
-                           x+4,y+630,19,Mint,Font::Book,Edge::Left,1,596);
+                           x+4,y+630,20,Mint,Font::Book,Edge::Left,1,596);
+            if (buttons.IsValidIndex(selected) && buttons[selected].command==Task::Large)
+                page.print(page.units<.77 && !sizeChosen?say(TEXT("V malom okne sa písmo zväčší automaticky."),
+                                                TEXT("Small windows enlarge flight text automatically.")):
+                           say(TEXT("T prepne veľkosť písma do vypnutia hry."),
+                               TEXT("T changes the flight text size for this session.")),
+                           x+4,y+630,20,Mint,Font::Book,Edge::Left,1,596);
             break;
         case Page::Help: drawManual(); break;
-        case Page::Journal: drawJournal(); break;
+        case Page::Journal:
+            if (trip.training()) drawPostOffice(x,y);
+            else drawJournal();
+            break;
         default: break;
     }
 }

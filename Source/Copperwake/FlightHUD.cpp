@@ -18,11 +18,12 @@ void frame(Folio& f,double x,double y,double w,double h,double r=13.)
     f.panel(x,y,w,h,r,Shade,.949);
 }
 
-void note(Folio& f,int index,double x,double y,bool played,bool active)
+void note(Folio& f,int index,double x,double y,bool played,bool active,bool large)
 {
     f.disc(x,y,21,played?Notes[index]:Shade);
     f.ring(x,y,18.43,active?2.54:1.55,Notes[index],active||played?1:.681);
-    f.print(Numeral(index),x,y-9.78,19,played?Paper::Ink:Notes[index],Font::Book,Edge::Middle);
+    const double size=large?23:19;
+    f.print(Numeral(index),x,y-size*.5,size,played?Paper::Ink:Notes[index],Font::Book,Edge::Middle);
 }
 }
 
@@ -32,40 +33,66 @@ void Voyage::drawFieldBar()
     const auto& p=trip.save;
     const auto area=p.passage;
     const double x=34,y=31;
-    const double wide=FMath::Max(291.,FMath::Max(page.widthOf(job(area),28,Font::Display)+114,
-         page.widthOf(heading(area),14,Font::Caps)+148));
-    Flight::frame(page,x,y,wide,83);
+    const double title=bigger()?33:29;
+    const double detail=bigger()?21:17;
+    const FString header=FString::Printf(TEXT("0%d    "),area+1)+heading(area);
+    const double wide=limit(FMath::Max(page.widthOf(job(area),title,Font::Display),
+                                 page.widthOf(header,detail,Font::Caps))+111,326,432);
+    Flight::frame(page,x,y,wide,104);
     page.sunrise(x+42,y+42,22,Gold);
-    page.print(FString::Printf(TEXT("0%d    "),area+1)+heading(area),x+81,y+14,14,
-               Gold,Font::Caps);
-    page.print(job(area),x+80,y+36,28,Ivory,Font::Display);
+    page.print(header,x+81,y+14,detail,Gold,Font::Caps,Edge::Left,1,wide-102);
+    page.print(job(area),x+80,y+40,title,Ivory,Font::Display,Edge::Left,1,wide-102);
+    // Four sections correspond to the landmarks in the flight log.
+    const double segment=(wide-42)/4;
+    for (int i=0;i<4;++i)
+    {
+        const double a=x+23+i*segment;
+        const double b=a+segment-7;
+        page.line(a,y+87,b,y+87,3.8,i<area?Mint:i==area?Gold:Line);
+        if (i<area) page.disc(b-4,y+87,4,Mint);
+        if (i==area) page.lozenge(a+segment*.5,y+87,6,Gold);
+    }
     const double u=page.w-267;
     Flight::frame(page,u,y,233,54,24);
     if (received>0 && !ledger.settings.steady)
         page.halo(u+32,y+27,43,Gold,received*.652);
     page.star(u+30,y+27,12,Gold);
     page.print(FString::Printf(TEXT("%02d"),count(p.shards)),u+52,y+13,26,White);
-    page.print(TEXT("/ 20"),u+85,y+19,17,Quiet);
+    page.print(TEXT("/ 20"),u+86,y+17,bigger()?20:18,Quiet,Font::Book,Edge::Left,1,45);
     page.line(u+135,y+14,u+135,y+40,1.3,Quiet,.43);
     page.ring(u+159,y+27,10.7,2.81,Mint);
     page.print(FString::FromInt(count(p.rings)),u+180,y+13,26,White);
-    page.print(TEXT("/ 3"),u+200,y+19,17,Quiet);
+    page.print(TEXT("/ 3"),u+199,y+17,bigger()?20:18,Quiet,Font::Book,Edge::Left,1,30);
     if (ledger.settings.timer || trip.night)
     {
         Flight::frame(page,page.w-174,y+67,140,41,20);
         const auto tone=trip.night?(trip.remaining()<15*Hertz?Coral:Mint):Ivory;
-        page.print(dialTime(trip.night?trip.remaining():p.ticks),page.w-105,y+76,21,tone,
-                   Font::Book,Edge::Middle);
+        page.print(dialTime(trip.night?trip.remaining():p.ticks),page.w-105,y+74,bigger()?25:22,tone,
+                   Font::Book,Edge::Middle,1,123);
     }
     const double v=page.h-62;
     if (ledger.settings.tips)
     {
-        Flight::frame(page,x,v-7,controller?260:238,43,17);
+        Flight::frame(page,x,v-10,controller?303:279,49,17);
         const double k=controller?x+36:x+29;
-        page.key(controller?TEXT("View"):TEXT("Tab"),k,v+14,24,Quiet);
-        page.print(say(TEXT("Denník"),TEXT("Log")),k+31,v+5,18,Ivory);
-        page.key(controller?TEXT("Menu"):TEXT("Esc"),x+(controller?166:144),v+14,24,Quiet);
-        page.print(say(TEXT("Pauza"),TEXT("Pause")),x+(controller?198:172),v+5,18,Ivory);
+        const double size=bigger()?23:20;
+        page.key(controller?TEXT("View"):TEXT("Tab"),k+3,v+14,31,Quiet);
+        page.print(say(TEXT("Denník"),TEXT("Log")),k+39,v+14-size*.5,size,Ivory);
+        page.key(controller?TEXT("Menu"):TEXT("Esc"),x+(controller?185:165),v+14,31,Quiet);
+        page.print(say(TEXT("Pauza"),TEXT("Pause")),x+(controller?226:198),v+14-size*.5,size,Ivory);
+        // The small shadow marks the point of contact. The altimeter distinguishes
+        // a real landing beneath Pip from a terrace in the distance.
+        const int below=trip.pad<0 && trip.rescue<=0 ? trip.below() : -1;
+        if (below>=0 && below!=trip.departed && trip.velocity.z<0)
+        {
+            const double height=FMath::Max(0.,trip.feet.z-trip.platform(below).z);
+            Flight::frame(page,page.w-248,v-10,214,49,17);
+            page.ring(page.w-220,v+14,10,3.4,Mint);
+            const FString distance=FString::Printf(TEXT("%.1f m"),height);
+            page.print(say(TEXT("Dopad"),TEXT("Landing")),page.w-198,v+14-size*.5,size,Ivory,
+                       Font::Book,Edge::Left,1,75);
+            page.print(distance,page.w-49,v+14-size*.5,size,Mint,Font::Book,Edge::Right,1,72);
+        }
     }
 }
 
@@ -74,11 +101,11 @@ void Voyage::drawCompass()
     using namespace Paper;
     const int stage=trip.save.passage;
     if (trip.rescue>0 || trip.canUse() || stage>=4) return;
-    if (stage==1 && trip.pad==10) return;
+    if (!trip.training() && stage==1 && trip.pad==10) return;
     Point target=trip.objective();
     const double distance=(target-trip.feet).along();
     if (distance<1.46) return;
-    target.z+=stage==2 ? 4.091 : stage==1?1.724:2.174;
+    target.z+=trip.training()?2.44:stage==2 ? 4.091 : stage==1?1.724:2.174;
     FVector2D loc=FVector2D::ZeroVector;
     const bool visible=player->ProjectWorldLocationToScreen(cm(target),loc,true);
     const bool moving=!ledger.settings.steady;
@@ -97,7 +124,8 @@ void Voyage::drawCompass()
         page.line(x+sign*5,y,x-sign*6,y+9,3,Gold);
         return;
     }
-    if (y<28 || y>page.h-117 || (y<138 && (x<435 || x>page.w-297))) return;
+    if (y<28 || y>page.h-117 || (y<155 && (x<485 || x>page.w-316))) return;
+    if (promptTime>0 && y<210 && std::abs(x-page.w*.5)<page.w*.24) return;
     y+=rise;
     const double r=limit(11.1+distance*.124,11,15);
     page.lozenge(x,y,r+3.7,Shade,.969);
@@ -113,18 +141,23 @@ void Voyage::drawPursuit(const FString& key,const FString& text,uint32 tint)
     using namespace Paper;
     const double cap=page.w*.5;
     const double y=page.h-84;
-    const double keyW=FMath::Max(34.,page.widthOf(key,19.)+18.);
-    const double textW=page.widthOf(text,22);
-    const double width=limit(textW+keyW+64,179,page.w-434);
-    const double x=cap-width*.5;
+    const double font=bigger()?26:23;
+    const double keyHeight=bigger()?39:35;
+    const double keyW=FMath::Max(keyHeight,page.widthOf(key,keyHeight*.56)+keyHeight*.48);
+    const double textW=page.widthOf(text,font);
+    const double left=ledger.settings.tips?(trip.training()?259.:349.):35.;
+    const double right=trip.training()?(race?294.:35.):263.;
+    const double width=limit(textW+keyW+64,179,page.w-left-right);
+    const double x=limit(cap-width*.5,left,page.w-right-width);
     Flight::frame(page,x,y,width,58,21);
-    page.key(key,x+18+keyW*.5,y+29,34,tint);
-    page.print(text,x+keyW+34,y+18,22,White,Font::Book,Edge::Left,1,width-keyW-51);
+    page.key(key,x+18+keyW*.5,y+29,keyHeight,tint);
+    page.print(text,x+keyW+34,y+29-font*.5,font,White,Font::Book,Edge::Left,1,width-keyW-51);
 }
 
 void Voyage::drawPiano()
 {
-    const double cx=page.w*.5;
+    // A wide chapter name and enlarged type can use 432 points at 4:3.
+    const double cx=FMath::Max(610.,page.w*.5);
     const double y=52;
     const double width=241;
     Flight::frame(page,cx-width*.5,y-19,width,65,21);
@@ -132,7 +165,7 @@ void Voyage::drawPiano()
     {
         const int i=trip.tune(j);
         const double offset=(j-1)*76;
-        Flight::note(page,i,cx+offset,y+13,j<trip.save.notes,j==trip.save.notes);
+        Flight::note(page,i,cx+offset,y+13,j<trip.save.notes,j==trip.save.notes,bigger());
         if (j<2) page.line(cx+offset+27,y+13,cx+offset+48,y+13,1.41,Paper::Gold,.822);
     }
     for (int i=0;i<3;++i)
@@ -146,7 +179,7 @@ void Voyage::drawPiano()
         bool played=false;
         for (int k=0;k<trip.save.notes;++k) if (trip.tune(k)==i) played=true;
         if (trip.nearbyNote()!=i)
-            Flight::note(page,i,x,v,played,ledger.settings.assist && i==trip.tune(trip.save.notes));
+            Flight::note(page,i,x,v,played,ledger.settings.assist && i==trip.tune(trip.save.notes),bigger());
     }
 }
 
@@ -189,8 +222,8 @@ void Voyage::drawGuidance()
     }
     if (pad==0)
     {
-        const double x=page.w*.5,y=page.h-84;
         const double width=sk()?529:474;
+        const double x=FMath::Max(page.w*.5,349.+width*.5),y=page.h-84;
         Flight::frame(page,x-width*.5,y,width,58,20);
         page.key(controller?TEXT("LS"):TEXT("W A S D"),x-width*.5+74,y+29,32,Gold);
         page.print(say(TEXT("Pohyb"),TEXT("Move")),x-width*.5+143,y+18,22,White);
@@ -219,6 +252,7 @@ void Voyage::drawGuidance()
 
 void Voyage::drawFlight()
 {
+    if (trip.training()) { drawRun(); return; }
     drawFieldBar();
     drawCompass();
     drawGuidance();
@@ -231,12 +265,12 @@ void Voyage::drawLock()
     const double panelW=FMath::Min(534.,page.w*.419);
     page.rectangle(0,0,x+panelW,page.h,Shade,.941);
     page.shade(x+panelW,0,limit(page.w*.18-138,68,124),page.h,Shade,.86);
-    page.print(say(TEXT("03    HVIEZDNE HODINY"),TEXT("03    STAR CLOCK")),x,y+72,17,Gold,Font::Caps);
+    page.print(say(TEXT("03    HVIEZDNE HODINY"),TEXT("03    STAR CLOCK")),x,y+72,bigger()?21:17,Gold,Font::Caps);
     page.print(say(TEXT("Zoraď prstence"),TEXT("Align the rings")),x-4,y+115,51,Ivory,
                 Font::Display,Edge::Left,1,panelW-50);
     page.paragraph(say(TEXT("Otoč všetky tri značky nahor. Každý prstenec pohne aj nasledujúcim. Vnútorný otáča vonkajší."),
                        TEXT("Bring all three marks to the top. Each ring turns the next one too. The inner ring turns the outer ring.")),
-                   x,y+201,panelW-51,22,White,1.286);
+                   x,y+187,panelW-51,bigger()?24:22,White,1.25);
     const TCHAR* names[] {say(TEXT("Vonkajší"),TEXT("Outer ring")),
                           say(TEXT("Stredný"),TEXT("Middle ring")),
                           say(TEXT("Vnútorný"),TEXT("Inner ring"))};
@@ -250,9 +284,9 @@ void Voyage::drawLock()
         page.ring(x+31,y0+24,9.24,2.33,Flight::Notes[i]);
         const double a=quarter(trip.save.bands,i)*Circle*.25;
         page.lozenge(x+31-9.24*std::sin(a),y0+24-9.24*std::cos(a),4.6,Flight::Notes[i]);
-        page.print(names[i],x+62,y0+12,23,tint);
+        page.print(names[i],x+62,y0+(bigger()?10:12),bigger()?26:23,tint);
         if (trip.suggestion==i)
-            page.print(say(TEXT("RADA"),TEXT("HINT")),x+panelW-75,y0+15,16,tint,Font::Caps,Edge::Right);
+            page.print(say(TEXT("RADA"),TEXT("HINT")),x+panelW-75,y0+15,bigger()?20:16,tint,Font::Caps,Edge::Right);
         else if (!quarter(trip.save.bands,i))
             page.star(x+panelW-86,y0+24,10.4,current?Paper::Ink:Mint);
     }
@@ -267,8 +301,8 @@ void Voyage::drawLock()
     {
         const double mx=x+37+(i%2)*(panelW-36)*.5;
         const double my=y+556+(i/2)*61;
-        page.key(acts[i].key,mx,my,32,Gold);
-        page.print(acts[i].title,mx+51,my-11,21,Ivory);
+        page.key(acts[i].key,mx,my,bigger()?37:32,Gold);
+        page.print(acts[i].title,mx+51,my-(bigger()?12:11),bigger()?24:21,Ivory);
     }
 }
 
@@ -286,15 +320,16 @@ void Voyage::drawBanner()
         return;
     }
     if (promptTime<=0 || banner.IsEmpty()) return;
-    const double width=limit(page.widthOf(banner,21)+76,214,page.w*.45);
+    const double size=bigger()?25.:22.;
+    const double width=limit(page.widthOf(banner,size)+76,214,page.w*.45);
     const bool piano=trip.save.passage==1 && (trip.feet-Islands[10].home).along()<5.21;
-    const bool narrow=sheet==Page::Play && page.w-width<884;
-    const double y=piano||narrow?148:68;
+    const bool narrow=sheet==Page::Play && page.w-width<968;
+    const double y=piano||narrow?169:68;
     const double x=page.w*.5-width*.5;
     const double opacity=limit(promptTime*6.684);
     page.panel(x,y-22,width,45,19,Shade,.94*opacity);
     page.star(x+25,y,9,bannerColor,opacity);
-    page.print(banner,x+46,y-10,21,bannerColor,Font::Book,Edge::Left,opacity,width-65);
+    page.print(banner,x+46,y-size*.5,size,bannerColor,Font::Book,Edge::Left,opacity,width-65);
 }
 
 void Voyage::drawNotice()

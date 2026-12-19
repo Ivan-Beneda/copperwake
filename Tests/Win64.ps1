@@ -1,10 +1,11 @@
 param(
     [Parameter(Mandatory)][string]$Package,
-    [ValidateSet('Rules','Keys','Frames','Postcards','Film')][string]$Mode = 'Rules',
+    [ValidateSet('Rules','Keys','Frames','Postcards','Film','Courses')][string]$Mode = 'Rules',
     [ValidateSet('SK','EN')][string]$Language = 'SK',
     [switch]$AllLights,
     [switch]$Night,
     [switch]$Clean,
+    [switch]$Large,
     [string]$Out,
     [ValidateRange(640,3840)][int]$Width=1280,
     [ValidateRange(360,2160)][int]$Height=720,
@@ -34,6 +35,7 @@ $flags = @(
 switch ($Mode) {
     'Rules'     {$flags = @($flags | Where-Object {$_ -ne '-DX11'}) + @('-CopperCheck','-NullRHI')}
     'Keys'      {$flags += @('-CopperKeys','-CopperFrames')}
+    'Courses'   {$flags += @('-CopperCourses','-CopperFrames')}
     'Frames'    {$flags += '-CopperFrames'}
     'Postcards' {$flags += '-CopperPostcards'}
     'Film'      {$flags += '-CopperFilm'}
@@ -41,6 +43,7 @@ switch ($Mode) {
 if ($AllLights) {$flags += '-CopperAll'}
 if ($Night) {$flags += '-CopperNight'}
 if ($Clean) {$flags += '-CopperClean'}
+if ($Large) {$flags += '-CopperLarge'}
 
 # Keep all input inside this process. No focus, keyboard or audio automation.
 $run = Start-Process -FilePath $exe -WindowStyle Hidden -WorkingDirectory $folder -ArgumentList $flags -PassThru
@@ -57,7 +60,17 @@ if ($Mode -eq 'Keys') {
     if (-not ($shots.Name -contains 'CW1Key205.png')) {throw 'Input test did not reach its save check.'}
     if (-not ($shots.Name -contains 'CW1Key233.png')) {throw 'Input test did not reach its photo check.'}
     if (-not ($shots.Name -contains 'CW1Key287.png')) {throw 'Input test did not reach the controller check.'}
+    if (-not ($shots.Name -contains 'CW1Key385.png')) {throw 'Daytime save check missing after practice.'}
+    if (-not ($shots.Name -contains 'CW1Key427.png')) {throw 'Longest title menu was not reached.'}
     if (-not (Get-ChildItem -LiteralPath $folder -Filter 'Copperwake*.png' -File -Recurse)) {throw 'Photo mode did not save its clean image.'}
+}
+if ($Mode -eq 'Courses') {
+    foreach ($runNumber in 1..4) {
+        foreach ($stage in 'Start','Receipt','Race','Split','RaceReceipt') {
+            if ($shots.Name -notcontains "CW1Run$runNumber$stage.png") {throw "Missing $runNumber $stage"}
+        }
+    }
+    if ($shots.Count -ne 43) {throw "Expected 31 regular stamp-run views and 12 rematch images"}
 }
 if ($Mode -eq 'Postcards' -and $shots.Count -ne 10) {throw 'Expected ten camera studies.'}
 if ($Mode -eq 'Frames' -and $shots.Count -lt 24) {throw 'Incomplete traversal samples.'}

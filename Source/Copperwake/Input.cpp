@@ -50,6 +50,23 @@ void Voyage::depart(Progress progress,bool night)
     remember();
 }
 
+void Voyage::startRun(int index,bool raceBest)
+{
+    if (!trip.beginRun(index)) return;
+    currentTrace.begin(trip);
+    race=raceBest && fastTrace[index].ready();
+    difference=0;
+    showBird=true;
+    if (inWorld) scene.resetCamera();
+    session=true;
+    missed=false;
+    flash=received=promptTime=remainder=0;
+    trip.relaxed=ledger.settings.assist;
+    navigator=Wayfinder{};
+    runFrame=frame;
+    change(Page::Play);
+}
+
 void Voyage::leave()
 {
     if (session) remember();
@@ -70,6 +87,22 @@ void Voyage::execute(Task action,int sign)
     bool save=false;
     switch (action)
     {
+        case Task::Large: large=!bigger(); sizeChosen=true; layout(); break;
+        case Task::Routes:
+        {
+            const int focus=trip.course;
+            if (session) leave();
+            change(Page::PostOffice);
+            if (focus>=0) selected=focus;
+            break;
+        }
+        case Task::FirstRun:  startRun(0); break;
+        case Task::SecondRun: startRun(1); break;
+        case Task::ThirdRun:  startRun(2); break;
+        case Task::FourthRun: startRun(3); break;
+        case Task::NextRun: startRun((trip.course+1)%RunCount); break;
+        case Task::Race: startRun(trip.course,true); break;
+        case Task::RetryRun: startRun(trip.course,race && sheet==Page::Pause); break;
         case Task::Language: prefs.slovak=!prefs.slovak; save=true; break;
         case Task::Score: adjust(prefs.score); save=true; break;
         case Task::Effects: adjust(prefs.effects); save=true; break;
@@ -101,7 +134,8 @@ void Voyage::execute(Task action,int sign)
             FPlatformMisc::RequestExit(false);
             break;
         case Task::Back:
-            if (sheet==Page::Letter) change(Page::Cover);
+            if (sheet==Page::Letter || sheet==Page::PostOffice) change(Page::Cover);
+            else if (sheet==Page::Receipt) execute(Task::Routes);
             else if (sheet==Page::Pause) change(Page::Play);
             else change(previous);
             break;
@@ -199,6 +233,16 @@ void Voyage::menuInput()
     }
 }
 
+void Voyage::birdInput()
+{
+    if (!trip.training() || !race) return;
+    if (pressed(EKeys::G) || pressed(EKeys::Gamepad_FaceButton_Top))
+    {
+        showBird=!showBird;
+        controller=pressed(EKeys::Gamepad_FaceButton_Top);
+    }
+}
+
 void Voyage::liveInput(double dt)
 {
     if (trip.completed()) return;
@@ -221,6 +265,7 @@ void Voyage::liveInput(double dt)
         change(Page::Journal);
         return;
     }
+    birdInput();
     const bool jump=pressed(EKeys::SpaceBar)||pressed(EKeys::Gamepad_FaceButton_Bottom);
     const bool glide=down(EKeys::SpaceBar)||down(EKeys::Gamepad_FaceButton_Bottom);
     const bool use=pressed(EKeys::E)||pressed(EKeys::Enter)||pressed(EKeys::Gamepad_FaceButton_Left);

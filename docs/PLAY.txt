@@ -1,4 +1,4 @@
-COPPERWAKE
+COPPERWAKE   /   1.1.0
 Nebeská pošta   •   The Sky Post
 Windows 64-bit   /   Unreal Engine 5.9   /   SK + EN
 
@@ -16,7 +16,8 @@ Pip má v obálke posledný lúč rána. Zanes ho na Korunu slnka.
   Medzerník     Skok. Podrž na plachtenie, pusť nad cieľom.
   E             Použiť zariadenie
   R             Návrat na poslednú bezpečnú plošinu
-  Tab           Letový denník
+  Tab           Letový denník alebo plán trate
+  T             Väčšie písmo v hre do ukončenia programu
   P             Fotorežim. Enter uloží obrázok, Esc obnoví let.
   Esc           Pozastaviť hru alebo sa vrátiť
 
@@ -30,6 +31,21 @@ H ti poradí ďalší krok. R vráti hádanku do pôvodného stavu.
 Po prvom doručení sa otvorí Nočná pošta. Preleť všetkými tromi
 kruhmi do 90 sekúnd. Ružový úlomok pridá štyri sekundy.
 Nočný let zachová tvoj denný postup.
+
+POŠTOVÉ TRATE
+
+V ponuke si vyber jednu zo štyroch krátkych zásielok. Stlač C
+alebo RB na ovládači a natoč sa k obálke. Keď pod ňou pristaneš,
+na okamih sa zastav v strede značky. Na dlhých úsekoch najprv
+preleť svietiacim kruhom. Kláves R ťa vráti k poslednej pečiatke.
+
+Za doručenie máš medenú pečať, za čistý let striebornú. Ak zvládneš
+čistý let aj v cieľovom čase, dostaneš zlatú. Čas hru neukončí.
+Rekordy a pečate platia do zavretia hry. Uložená cesta ostáva.
+
+Po lete bez návratov vyber Predbehni lastovičku. Papierový vtáčik
+letí po tvojej najrýchlejšej čistej trase. Pri každej pečiatke vidíš
+časový rozdiel. Kláves G alebo tlačidlo Y vtáčika skryje.
 
 ENGLISH
 
@@ -46,7 +62,8 @@ Take it all the way to the Sun Crown.
   Space         Jump. Hold to glide, release above the landing.
   E             Use an instrument
   R             Recall to the last safe landing
-  Tab           Flight log
+  Tab           Flight log or route map
+  T             Larger flight text until you quit
   P             Photo mode. Enter saves a shot, Esc resumes the flight.
   Esc           Pause or go back
 
@@ -60,6 +77,22 @@ H suggests your next turn. R resets the puzzle.
 Deliver your first letter to unlock Moon Post. Fly through all three
 halos within 90 seconds. Each rose shard adds four seconds.
 A night flight keeps the daytime checkpoint intact.
+
+STAMP RUNS
+
+Choose any of four short letters at the title screen. Press C or RB
+to face the flying envelope. Land inside its mark and pause briefly.
+On long legs, pass through the glowing halo first. R returns Pip to
+the last stamp, even on a moving ferry.
+
+Finishing earns a copper seal. Finish without recalls for silver,
+and meet the target time without recalls for gold. There is no time
+limit. Your seals and best times last until you quit. Your regular
+delivery stays saved separately.
+
+Finish without recalls and select Race the paper swallow. The bird
+follows your fastest clean route. Compare your split at each stamp.
+Press G or Y to hide the bird and keep the split times.
 
 OVLÁDAČ   /   CONTROLLER
 

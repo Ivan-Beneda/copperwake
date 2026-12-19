@@ -161,8 +161,14 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
         if (std::abs(turnInput)+std::abs(riseInput)>.0001) lastTouch=0;
         yaw=std::remainder(yaw+turnInput,Circle);
         pitch=limit(pitch+riseInput,-63,12);
-        if (centre) { lastTouch=100; yaw=0; pitch=-11.9; }
-        if (!steady && lastTouch>2.3 && std::abs(yaw)<.52)
+        if (centre || (reset && s.training()))
+        {
+            const auto leg=s.objective()-s.feet;
+            lastTouch=100;
+            yaw=s.training() && leg.along()>.18 ? std::atan2(leg.y,leg.x) : 0.;
+            pitch=s.training()?-15.7:-11.9;
+        }
+        if (!s.training() && !steady && lastTouch>2.3 && std::abs(yaw)<.52)
             yaw*=std::exp(-dt*.48);
     }
 
@@ -315,7 +321,7 @@ void OrbitScene::show(const Journey& run, double seconds, double dt, bool showca
     {
         // Once the letter opens the player cannot pick up more shards.
         // Leave the final camera orbit clear even on a shorter delivery.
-        const bool active=!showcase && !run.completed() && run.present(Shards[i].floor) &&
+        const bool active=!showcase && !run.training() && !run.completed() && run.present(Shards[i].floor) &&
                           !(run.save.shards & (1u<<i));
         if (stars[i]->IsVisible()!=active) stars[i]->SetVisibility(active,true);
         if (active)
@@ -326,13 +332,30 @@ void OrbitScene::show(const Journey& run, double seconds, double dt, bool showca
     }
     for (int i=0; i<GateCount; ++i)
     {
-        const bool active=run.save.passage>i && !(run.save.rings & (1u<<i));
+        const bool active=run.training() ? run.needsGate() && run.course==i+1
+                                         : run.save.passage>i && !(run.save.rings & (1u<<i));
         if (loops[i]->IsVisible()!=active) loops[i]->SetVisibility(active,true);
     }
     const auto visible=[](USceneComponent* item,bool status)
     {
         if (item->IsVisible()!=status) item->SetVisibility(status,true);
     };
+    visible(postmark,!showcase && run.training() && !run.posted());
+    if (postmark->IsVisible())
+    {
+        const auto centrePoint=run.objective();
+        postmark->SetRelativeLocation(cm(centrePoint));
+        const auto direction=centrePoint-run.feet;
+        const double distance=direction.along();
+        const double bob=steady?0:std::sin(phase*3.07);
+        const double bearing=distance>.12 ? std::atan2(direction.y,direction.x) : yaw;
+        const double shrink=limit((distance-.54)/1.77,.16,1);
+        envelope->SetRelativeLocationAndRotation(FVector(0,0,137+10*bob),FRotator(0,bearing*360/Circle,0));
+        envelope->SetRelativeScale3D(FVector(shrink*.808));
+        for (int j=0;j<2;++j)
+            fins[j]->SetRelativeRotation(FQuat(FVector::ForwardVector,
+                 (j?1.:-1.)*(steady?.06:.06+.196*std::sin(phase*6.14))));
+    }
     visible(clockworks,run.save.passage>=2);
     visible(gatehouse,run.save.passage>=3);
     const double lift=run.save.passage>3?1.:run.save.passage==3?smooth((1.11-run.turning)*1.357):.0;

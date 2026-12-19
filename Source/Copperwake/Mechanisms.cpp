@@ -1,4 +1,5 @@
 #include "OrbitScene.h"
+#include "FlightTrace.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace Wake
@@ -127,10 +128,145 @@ void OrbitScene::armillary(FVector centre, double scale, int area, bool final)
     shop.cast(glow,Ink::Firefly,nullptr,false);
 }
 
+// The same two-part seal seen on the paper map. The rotating bill sits on
+// its own stem. The landing stencil stays level with the moving platform.
+void OrbitScene::postalSeal()
+{
+    using namespace Mechanism;
+    postmark=shop.pivot();
+    Model seal;
+    const Paint wax(0xb22c1b,.133,.28,.22);
+    const Paint vellum(0xffefd0,.492,.03,.69);
+    const Paint trim(0x632638,.079,.26,.38);
+    seal.band(InkBlue,{0,0,.033},ZAxis,StampRadius,.197,.038,48);
+    seal.band(Gilt,{0,0,.061},ZAxis,StampRadius+.081,.037,.019,48);
+    seal.band(Crystal,{0,0,.063},ZAxis,StampRadius-.094,.047,.021,48);
+    for (int j=0;j<20;++j)
+    {
+        const double a=j*Circle/20;
+        seal.band(j%5==0?Crystal:Lamp,{0,0,.069},ZAxis,StampRadius,.067,.017,3,a,.167);
+        if (j%5==0)
+            seal.beam(Gilt,radial(a)*.712+ZAxis*.067,radial(a)*.917+ZAxis*.067,.083,.05);
+    }
+    shop.cast(seal,Ink::Enamel,postmark,false);
+    envelope=shop.pivot(postmark);
+    Model letter;
+    letter.box(trim,{0,0,0},{.093,1.19,.783});
+    letter.box(vellum,{-.033,0,0},{.056,1.121,.705});
+    for (double side : {-1.,1.})
+    {
+        letter.beam(Brass,{-.069,.55*side,-.326},{-.069,.044*side,.041},.044,.039);
+        letter.beam(trim,{-.088,.55*side,.323},{-.088,0,-.074},.055,.046);
+        letter.beam(Brass,{-.101,.54*side,.339},{-.101,0,-.052},.024,.028);
+        letter.ball(Gilt,{0,.565*side,.071},{.119,.101,.114});
+    }
+    letter.tube(wax,{-.168,0,-.053},{-.087,0,-.053},.146,.167,12);
+    letter.band(Gilt,{-.173,0,-.053},XAxis,.107,.021,.022,14);
+    letter.ball(Lamp,{-.183,0,-.053},{.029,.046,.048});
+    letter.tube(Brass,{0,0,-.402},{0,0,-.614},.141,.02,6);
+    shop.cast(letter,Ink::Enamel,envelope,false);
+    for (int j=0;j<2;++j)
+    {
+        const double side=j?1.:-1.;
+        fins[j]=shop.pivot(envelope,{0,.552*side,.071});
+        Model fan;
+        for (int k=0;k<3;++k)
+        {
+            const FVector end(.031*k,side*(.583-.122*k),.356-.215*k);
+            fan.beam(Brass,{.016*k,0,-.055*k},end,.13,.148);
+            fan.beam(k==0?Lamp:Gilt,{-.04,0,-.059*k},end-XAxis*.042,.078,.115);
+            fan.ball(Gilt,end,FVector(.069),7,3);
+        }
+        shop.cast(fan,Ink::Enamel,fins[j],false);
+    }
+    postmark->SetVisibility(false,true);
+}
+
+// The foil creases on the two-sided paper glider make the folded silhouette
+// legible from below and behind. Each wing rotates about its own body seam.
+void OrbitScene::paperBird()
+{
+    using namespace Mechanism;
+    swallow=shop.pivot();
+    Model body;
+    const Paint blue(0x184782,.31,.16,.51);
+    const Paint edge(0x25d7dc,.76,.19,.317);
+    const Paint ivory(0xfff9d1,.713,.04,.68);
+    const FVector keel(.01,0,-.157),nose(.571,0,.027),rear(-.361,0,.057);
+    for (int i=0;i<2;++i)
+    {
+        const double side=i?1.:-1.;
+        const auto seam=YAxis*(side*.141);
+        const auto fork=FVector(-.795,side*.318,.181);
+        body.face(blue,nose,seam,keel,YAxis*side);
+        body.face(blue,rear,keel,seam,YAxis*side);
+        body.face(ivory,nose,seam,rear,ZAxis);
+        body.face(edge,rear,seam,fork,ZAxis);
+        body.face(blue,rear,seam,fork,-ZAxis);
+        body.beam(Crystal,fork,rear,.031);
+        folds[i]=shop.pivot(swallow,seam);
+        Model wing;
+        const FVector fore(.342,0,.011),aft(-.198,0,.021),elbow(.102,side*.481,.246);
+        const FVector tip(-.409,side*.864,.239);
+        wing.face(ivory,fore,elbow,aft,ZAxis);
+        wing.face(edge,aft,elbow,tip,ZAxis);
+        wing.face(edge,fore,elbow,aft,-ZAxis);
+        wing.face(blue,aft,elbow,tip,-ZAxis);
+        wing.beam(Crystal,fore,elbow,.039);
+        wing.beam(Crystal,elbow,tip,.037);
+        wing.beam(blue,aft,tip,.036);
+        wing.beam(blue,aft,elbow,.024);
+        shop.cast(wing,Ink::Enamel,folds[i],false);
+    }
+    body.beam(Lamp,nose,rear,.044);
+    shop.cast(body,Ink::Enamel,swallow,false);
+    swallow->SetVisibility(false,true);
+    for(int i=0;i<7;++i)
+    {
+        Model tail;
+        const double r=.069-.007*i;
+        tail.spire(Crystal,FVector::ZeroVector,r);
+        feathers[i]=shop.cast(tail,Ink::Enamel,nullptr,false);
+        feathers[i]->SetVisibility(false);
+    }
+}
+
+void OrbitScene::bird(const FlightTrace* ghost,const Journey& run,bool steady)
+{
+    const int tick=run.save.ticks;
+    const bool active=ghost && ghost->ready() && tick<ghost->duration+46;
+    if (swallow->IsVisible()!=active) swallow->SetVisibility(active,true);
+    const auto offset=FVector(0,0,146);
+    if (active)
+    {
+        const auto pos=ghost->at(tick);
+        const auto tangent=ghost->at(tick+5)-ghost->at(tick-5);
+        const auto heading=tangent.along()>.01?metres(tangent).Rotation():FRotator::ZeroRotator;
+        const double distance=(pos-run.feet).length();
+        const double size=limit(.46+.22*distance,.46,.88);
+        swallow->SetRelativeLocationAndRotation(cm(pos)+offset,
+            FRotator(limit(heading.Pitch*.38,-19,23),heading.Yaw,0));
+        swallow->SetRelativeScale3D(FVector(size));
+        const double flap=steady?0:std::sin(tick*Step*8.15);
+        for (int i=0;i<2;++i)
+            folds[i]->SetRelativeRotation(FQuat(FVector::ForwardVector,(i?1.:-1.)*(.04+flap*.247)));
+    }
+    for (int i=0;i<7;++i)
+    {
+        auto* p=feathers[i];
+        const int time=tick-(i+1)*6;
+        const bool trace=active && !steady && time>=0 && time<ghost->duration;
+        if (p->IsVisible()!=trace) p->SetVisibility(trace);
+        if (trace) p->SetRelativeLocation(cm(ghost->at(time))+offset);
+    }
+}
+
 void OrbitScene::instruments()
 {
     using namespace Mechanism;
     Model light, architecture, housing, endhouse;
+    postalSeal();
+    paperBird();
     clockworks=shop.pivot();
     gatehouse=shop.pivot();
     for (int j=0;j<ShardCount;++j)
@@ -309,7 +445,7 @@ void OrbitScene::effects(const Journey& run, double seconds, double dt)
         landing->SetRelativeLocation(p);
         landing->SetRelativeScale3D(FVector(1+limit((run.feet.z-base)*.163)));
     }
-    const int bits=int(run.save.shards | (run.save.rings<<ShardCount));
+    const int bits=run.training() ? run.stamped*2+count(run.save.rings) : int(run.save.shards | (run.save.rings<<ShardCount));
     if (savedBits>=0 && bits!=savedBits)
     {
         const int chosen=burstNext;

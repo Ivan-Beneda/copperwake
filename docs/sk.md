@@ -16,7 +16,8 @@ Rozbaľ celý balík pre Windows a spusti **Copperwake.exe**. Jazyk sa dá v pon
 | Skok, podržaním plachtenie | Medzerník | A |
 | Použiť zariadenie | E | X |
 | Návrat na bezpečnú plošinu | R | LB |
-| Letový denník | Tab | View |
+| Letový denník alebo plán trate | Tab | View |
+| Väčšie písmo v hre | T | Nastavenia |
 | Fotorežim | P | Krížový ovládač nahor |
 | Prestávka | Esc | Menu |
 
@@ -32,6 +33,25 @@ Po páde sa Pip vráti na poslednú bezpečnú plošinu. V nastaveniach si môž
 4. **Koruna slnka** — preleť ponad poslednú priepasť a doruč zásielku.
 
 V letovom denníku sú zobrazené všetky úlomky a kruhy. Ružové úlomky ležia mimo hlavnej cesty. Na osobitné zakončenie potrebuješ pri jedinom doručení všetkých 20 úlomkov aj tri kruhy.
+
+## Poštové trate
+
+Na úvodnej obrazovke si môžeš rovno vybrať jednu zo štyroch krátkych zásielok. Lei vezieš stuhu do hniezda, Teovi srdce zvona, Ine koliesko do hodín a Zore list pre hviezdu.
+
+![Poštová trať s lietajúcou obálkou](post-run.webp)
+
+Kláves **C** alebo tlačidlo **RB** ťa natočí k obálke. Pristaň v kruhu pod ňou a na okamih sa zastav v strede. Pri dlhom lete preleť najskôr svietiacim kruhom. Klávesom **Tab** otvoríš plán trate. Po páde alebo stlačení **R** začneš pri poslednej pečiatke, aj keď je na pohyblivej plošine.
+
+| Trať | Pečiatky | Čas na zlato |
+| --- | ---: | ---: |
+| Vtáčia skratka | 4 | 12 s |
+| Tichý zvon | 5 | 15 s |
+| Stratená minúta | 7 | 20 s |
+| List pre hviezdu | 7 | 22 s |
+
+Za každé doručenie máš medenú pečať, za let bez návratov striebornú. Ak zvládneš čistý let v uvedenom čase, dostaneš zlatú. Čas let neukončí. Rekordy a pečate zostanú v pamäti až do zavretia hry. Uložená cesta a časy Nočnej pošty zostanú nedotknuté.
+
+Po čistom lete zvoľ **Predbehni lastovičku**. Papierový vtáčik zopakuje tvoj najrýchlejší let bez návratov. Pri každej pečiatke uvidíš náskok alebo stratu. Kláves **G** alebo tlačidlo **Y** vtáčika skryje, medzičasy ostanú.
 
 ## Nočná pošta
 

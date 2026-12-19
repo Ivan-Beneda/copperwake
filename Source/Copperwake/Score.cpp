@@ -125,6 +125,17 @@ void Score::play(const Journey& run,uint32_t events)
         tone(Sound::Bell,note,.169,.462,.157);
         tone(Sound::Bell,note+7,.096,.571,-.277,.079);
     }
+    if (events&Stamp)
+    {
+        // The soft thump is the seal closing. Each stop adds the next note.
+        constexpr int routeNotes[7] {66,69,71,74,78,81,86};
+        const int pitch=routeNotes[(run.stamped+6)%7];
+        tone(Sound::Thump,51,.188,.107,-.13,0,false,-.59);
+        tone(Sound::Pluck,pitch,.234,.36,.19,.034);
+        if (run.posted())
+            for (int j=0;j<4;++j)
+                tone(Sound::Bell,routeNotes[j+2],.151,.77,.13*j-.21,.116+j*.084);
+    }
     if (events&Ring)
     {
         for (int i=0;i<4;++i)

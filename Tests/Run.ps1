@@ -1,5 +1,20 @@
 param([string]$Out = (Join-Path $PSScriptRoot 'Binaries'))
 $ErrorActionPreference = 'Stop'
+
+# This offline game does not use a file server. Check before an editor
+# launch can populate project settings with generated device credentials.
+$descriptor = Join-Path $PSScriptRoot '../Copperwake.uproject'
+$plugins = (Get-Content -LiteralPath $descriptor -Raw | ConvertFrom-Json).Plugins
+$server = @($plugins | Where-Object { $_.Name -eq 'AndroidFileServer' })
+if ($server.Count -ne 1 -or $server[0].Enabled -ne $false) {throw 'AndroidFileServer must be disabled.'}
+$settings = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../Config') -Filter '*.ini' -File -Recurse
+foreach ($file in $settings) {
+    if (Select-String -LiteralPath $file.FullName -Quiet -Pattern '^\s*SecurityToken\s*=\s*\S') {
+        throw 'Unexpected file-server token in project settings.'
+    }
+}
+Write-Output 'Offline settings checked.'
+
 if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
     $finder = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
     if (-not (Test-Path -LiteralPath $finder)) {throw 'Use an x64 Developer PowerShell prompt.'}

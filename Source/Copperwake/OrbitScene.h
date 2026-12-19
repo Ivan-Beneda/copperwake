@@ -11,6 +11,7 @@ class UExponentialHeightFogComponent;
 
 namespace Wake
 {
+class FlightTrace;
 namespace Tint
 {
 inline const Paint Brass {0xe89e49,.052,.39,.39};
@@ -46,6 +47,7 @@ public:
     void show(const Journey& run, double seconds, double dt, bool showcase,
               bool steady, double yawInput, double pitchInput, bool centre,bool nightPreview=false);
     void resetCamera();
+    void bird(const FlightTrace* ghost,const Journey& run,bool steady);
     void photograph(const Journey& run,double orbit,double elevation,double range,
                     double angle,double offset,double lookHeight);
     const Foundry& stats() const { return shop; }
@@ -71,6 +73,8 @@ private:
     USceneComponent *terraces[PadCount] {}, *stars[ShardCount] {}, *loops[GateCount] {};
     USceneComponent *engines[3] {}, *pedals[3] {}, *dials[3] {}, *signals[3] {};
     USceneComponent *clockworks=nullptr,*gatehouse=nullptr,*landing=nullptr;
+    USceneComponent *postmark=nullptr,*envelope=nullptr,*fins[2] {};
+    USceneComponent *swallow=nullptr,*folds[2] {},*feathers[7] {};
     USceneComponent *bursts[8] {}, *traces[24] {}, *launch=nullptr;
     UMaterialInstanceDynamic *charges[3] {}, *keys[3] {};
     double turn[3] {};
@@ -100,6 +104,8 @@ private:
     static int spurGate(int id,int side);
     void plate(int id);
     void instruments();
+    void postalSeal();
+    void paperBird();
     void armillary(FVector centre, double scale, int area, bool final);
     void spin(USceneComponent* item, double speed, FVector axis=FVector::UpVector);
     void effects(const Journey& run, double seconds, double dt);

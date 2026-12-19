@@ -2,6 +2,7 @@
 
 #include "OrbitScene.h"
 #include "Wayfinder.h"
+#include "FlightTrace.h"
 #include "Folio.h"
 #include "Soundstage.h"
 #include "InputCoreTypes.h"
@@ -14,14 +15,15 @@ namespace Wake
 {
 enum class Page : uint8
 {
-    Cover, Letter, Help, Options, Journal, Pause, Night, Expired, Confirm, Play, Delivered, Photo
+    Cover, Letter, Help, Options, Journal, Pause, Night, Expired, Confirm, Play, Delivered, Photo, PostOffice, Receipt
 };
 
 enum class Task : uint8
 {
     Depart, Resume, Fresh, Help, Options, Journal, Pause, Restore, Recall,
     Confirm, Leave, Exit, Back, Home, Retry, Language,
-    Score, Effects, Sensitivity, Vertical, Motion, Hints, Stopwatch, Assist, Night, LaunchNight
+    Score, Effects, Sensitivity, Vertical, Motion, Hints, Stopwatch, Assist, Night, LaunchNight,
+    Routes, FirstRun, SecondRun, ThirdRun, FourthRun, NextRun, RetryRun, Race, Large
 };
 
 struct Item
@@ -56,7 +58,13 @@ private:
     bool inWorld=false,ready=false,session=false,controller=false,hidden=false;
     bool testing=false,sideTrips=false,stills=false,film=false,keyTest=false,cinema=false;
     bool quitPrompt=false,showTurn=false,trial=false,missed=false;
-    int frame=0,finishFrame=0,take=0;
+    bool courseTest=false,large=false,sizeChosen=false;
+    bool race=false,showBird=true;
+    int difference=0;
+    FlightTrace currentTrace;
+    std::array<FlightTrace,RunCount> fastTrace;
+    int frame=0,finishFrame=0,take=0,runFrame=0;
+    std::array<int,RunCount> bestRun{},bestGrade{};
     double seconds=0,remainder=0,turnBy=0,tiltBy=0,mouseX=-1,mouseY=-1;
     double entered=0,promptTime=0,flash=0,received=0;
     uint32 events=0;
@@ -75,12 +83,24 @@ private:
     void execute(Task action,int sign=1);
     void menuInput();
     void liveInput(double dt);
+    void birdInput();
     void handle(double dt);
     void layout();
     void guide();
     void checkRoute();
     void checkKeys();
     void remember();
+    void startRun(int index,bool raceBest=false);
+    FString splitMessage() const;
+    void checkRuns();
+    FString runTitle(int index) const;
+    FString runStatus(int grade) const;
+    FString runNote(int index,bool reply) const;
+    void drawPostOffice(double x,double y);
+    void drawRun();
+    void drawRoute(int index,int taken,double x,double y);
+    void drawSeal(double x,double y,double size,int rank);
+    bool bigger() const { return large || (!sizeChosen && page.units<.77); }
     void signal(const FString& text,uint32 tint=Paper::Mint,double duration=1.77);
     void beforeRender(double dt);
     void startPhoto();
