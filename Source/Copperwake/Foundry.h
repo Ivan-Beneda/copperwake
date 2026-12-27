@@ -59,6 +59,8 @@ public:
     USceneComponent* pivot(USceneComponent* parent=nullptr, FVector translation=FVector::ZeroVector);
     UProceduralMeshComponent* cast(Model& m, Ink ink=Ink::Enamel, USceneComponent* parent=nullptr,
                                    bool shadow=true, UMaterialInterface* overridePaint=nullptr);
+    void refit(UProceduralMeshComponent*& part, Model& model, Ink ink,
+               USceneComponent* parent, bool shadow=false);
     UMaterialInstanceDynamic* dynamic(Ink ink);
     AActor* actor = nullptr;
     USceneComponent* base = nullptr;

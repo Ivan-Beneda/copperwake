@@ -26,7 +26,7 @@ if (-not (Test-Path -LiteralPath $Out)) {New-Item -ItemType Directory -Path $Out
 $source = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../Source/Copperwake')).Path
 Push-Location -LiteralPath $Out
 try {
-    & cl.exe /nologo /EHsc /std:c++20 /W4 /WX /O2 "/I$source" /Fe:JourneyTests.exe "$PSScriptRoot/JourneyTests.cpp" "$source/Journey.cpp" "$source/Chart.cpp" "$source/Wayfinder.cpp" "$source/Score.cpp"
+    & cl.exe /nologo /EHsc /std:c++20 /W4 /WX /O2 "/I$source" /Fe:JourneyTests.exe "$PSScriptRoot/JourneyTests.cpp" "$PSScriptRoot/StarTrailTests.cpp" "$PSScriptRoot/FlightBookTests.cpp" "$source/FlightBook.cpp" "$source/Journey.cpp" "$source/Chart.cpp" "$source/StarTrail.cpp" "$source/Flights.cpp" "$source/Wayfinder.cpp" "$source/Score.cpp"
     if ($LASTEXITCODE) {throw 'Test compilation failed'}
     & ./JourneyTests.exe
     if ($LASTEXITCODE) {throw 'Journey tests failed'}

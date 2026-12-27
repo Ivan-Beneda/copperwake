@@ -291,6 +291,8 @@ void OrbitScene::plate(int id)
     FRandomStream dice(90013+id*9893);
     Model m;
     inset(m,isle);
+    const bool station=id==0 || isle.kind==Surface::Vault;
+    if (station) mailRim(m,r);
     if (ferry || spring || bridge)
     {
         vanes(m,r,area,spring);
@@ -331,7 +333,8 @@ void OrbitScene::plate(int id)
                     railing(m,r-.046,angle-spread,angle+spread,area);
                     garden(m,dice,r,angle+side*.124,area,(id+side)%3!=0 || id==0);
                     const auto pole=radial(angle-side*spread)*(r+.021);
-                    pennant(m,pole,1.673+.03*id,.752*side,area);
+                    if (station) postalStandard(m,pole,side,area,.91);
+                    else pennant(m,pole,1.673+.03*id,.752*side,area);
                 }
                 for (int j=0;j<4;++j)
                 {

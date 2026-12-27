@@ -2,6 +2,7 @@
 
 // Game rules in metres and seconds. No engine, keyboard, camera or file I/O.
 // Axes agree with the Unreal world: forward +X, right +Y, up +Z.
+#include "StarTrail.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -78,6 +79,18 @@ struct Island
     double offset = 0;
 };
 
+// The forward route occupies pads 0..dock. Optional sidings use
+// consecutive ids after the lighthouse. Each has a return landing.
+struct TrailLayout
+{
+    int dock;
+    int parSeconds;
+    std::array<int,LightCount> lanterns;
+    std::array<int,LightCount> returns;
+    std::array<Island,PadCount> pads;
+};
+extern const std::array<TrailLayout,FlightCount> Flights;
+
 struct Shard
 {
     int floor;
@@ -112,7 +125,7 @@ struct Controls
     Point movement;
     bool press = false, hold = false, use = false, recall = false;
     bool leave = false, clue = false, reset = false;
-    int select = 0;
+    int select = 0, target = -1;
 };
 
 struct Progress
@@ -149,6 +162,19 @@ public:
     double clearance = 0, sinceJump = 0, wingTime = 0;
     bool spread = false, arranging = false, boosted = false, relaxed = false;
 
+    int flight = -1, waypoint = 0;
+    unsigned lanterns = 0;
+    bool spent = false, reunited = false;
+    double gust = 0;
+    Trace trace;
+    bool onTrail() const { return flight >= 0; }
+    const TrailLayout& trail() const { return Flights[flight]; }
+    const Island& isle(int id) const { return onTrail() ? trail().pads[id] : Islands[id]; }
+    bool beginFlight(int index);
+    int nextIsle() const;
+    int sideTrip() const;
+    bool canLift() const { return onTrail() && !spent && pad < 0 && !rescue && air >= .08; }
+
     bool night = false;
     int course = -1, stamped = 0, dwell = 0, stampTick = 0;
     bool training() const { return course >= 0; }
@@ -169,12 +195,13 @@ public:
     Point objective() const;
     Point spawn(int id) const;
     bool present(int id) const;
-    bool completed() const { return save.passage == 4; }
+    bool completed() const { return onTrail() ? trace.complete() : save.passage == 4; }
     int below() const;
     bool canUse() const;
     int nearbyNote() const;
 
 private:
+    friend struct FlightMark;
     void restore();
     void footwork(const Controls& action, Point previousPlatform);
     void land(int on);
@@ -182,6 +209,8 @@ private:
     void stamp();
     void console(const Controls& action);
     void collect(Point old);
+    void chartInput(const Controls& action);
+    void findLights();
     void recall();
     void finishStage();
     void animate(Point oldVelocity);

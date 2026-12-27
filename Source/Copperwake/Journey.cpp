@@ -118,6 +118,7 @@ bool Journey::beginRun(int index)
 
 int Journey::checkpoint() const
 {
+    if (onTrail()) return waypoint;
     return training() && stamped ? Runs[course].stops[stamped-1] : save.camp;
 }
 
@@ -147,6 +148,8 @@ void Journey::restore()
     velocity = {};
     yaw = 0;
     boosted = spread = arranging = false;
+    spent = false;
+    gust = 0;
     suggestion = -1;
     air = buffer = rescue = reach = squash = 0;
     stride = wing = wingTime = motion = sway = sinceJump = 0;
@@ -178,6 +181,17 @@ void Journey::land(int on)
     spread = boosted = false;
     grace = relaxed ? .202 : Coast;
     clearance = feet.z;
+    if (onTrail())
+    {
+        spent = false;
+        gust = 0;
+        if (on > waypoint && on <= trail().dock)
+        {
+            waypoint = on;
+            events |= Saved;
+        }
+        return;
+    }
     if (!training() && on > save.camp && restingPlace(on))
     {
         save.camp = on;
@@ -198,16 +212,29 @@ void Journey::footwork(const Controls& action, Point previousPlatform)
     buffer = action.press ? (relaxed ? .23 : Queue) : towards(buffer, 0, Step);
     if (buffer > 0 && grace > 0)
     {
-        boosted = Islands[departed].kind == Surface::Spring;
+        boosted = isle(departed).kind == Surface::Spring;
         velocity.z = boosted ? WindSpeed : JumpSpeed;
         grace = buffer = air = sinceJump = 0;
         events |= boosted ? Lift : Jump;
         pad = -1;
     }
+    // Each landing winds the bellows. An airborne tap of Use spends
+    // the charge. The impulse works even when falling at terminal speed.
+    gust = towards(gust, 0, Step);
+    if (action.use && canLift())
+    {
+        spent = true;
+        gust = .37;
+        velocity.z = std::max(velocity.z, 8.86);
+        grace = buffer = 0;
+        spread = false;
+        reach = .41;
+        events |= Lift;
+    }
     const Point input = action.movement.ground();
     const double amount = limit(input.along());
     const Point direction = input.unit();
-    const double horizontal = amount * (spread ? 6.72 : boosted ? 6.45 : 0.0);
+    const double horizontal = amount * (gust>0 ? 9.18 : spread ? 6.72 : boosted ? 6.45 : 0.0);
     const double desired = horizontal > 0 ? horizontal : speedFor(amount);
     const Point difference = direction * desired - velocity.ground();
     const double accel = pad >= 0 ? (amount > .08 ? 39.5 : 51.) : (spread ? 24.7 : 29.8);
@@ -220,7 +247,7 @@ void Journey::footwork(const Controls& action, Point previousPlatform)
         sinceJump += Step;
         // A short tap still clears the first stones. Holding past the apex
         // trades a steep descent for controllable, banked flight.
-        if (!action.hold && !boosted && sinceJump > .133 && velocity.z > 5.51)
+        if (!action.hold && !boosted && !gust && sinceJump > .133 && velocity.z > 5.51)
             velocity.z = 5.51;
         const int dock = relaxed && air>.35 ? below() : -1;
         const bool fold = dock>=0 && dock!=departed && oldHeight-platform(dock).z<2.1;
@@ -244,7 +271,7 @@ void Journey::footwork(const Controls& action, Point previousPlatform)
         {
             if (!present(i)) continue;
             Point centre = platform(i);
-            if ((feet - centre).along() > Islands[i].radius + (relaxed ? .272 : Shoulder)) continue;
+            if ((feet - centre).along() > isle(i).radius + (relaxed ? .272 : Shoulder)) continue;
             // Small steps connect the rising brass bridge. A jump can land
             // only when the feet have actually crossed the upper surface.
             const bool stepAcross = pad >= 0 && std::abs(feet.z - centre.z) <= .267;
@@ -306,7 +333,7 @@ int Journey::below() const
     {
         if (!present(i)) continue;
         const Point p=platform(i);
-        if (feet.z >= p.z-.009 && feet.z-p.z<6. && p.z>height && (feet-p).along()<=Islands[i].radius)
+        if (feet.z >= p.z-.009 && feet.z-p.z<6. && p.z>height && (feet-p).along()<=isle(i).radius)
         {
             id=i;
             height=p.z;
@@ -333,7 +360,7 @@ void Journey::stamp()
 
 int Journey::nearbyNote() const
 {
-    if (training()) return -1;
+    if (training() || onTrail()) return -1;
     if (pad == 10 && save.passage == 1)
         for (int i = 0; i < 3; ++i)
             if ((Pedals[i] - feet).along() < 1.199) return i;
@@ -342,6 +369,7 @@ int Journey::nearbyNote() const
 
 bool Journey::canUse() const
 {
+    if (onTrail()) return pad == trail().dock && !completed();
     if (training()) return false;
     switch (save.passage)
     {
@@ -373,7 +401,14 @@ void Journey::activate()
 {
     if (!canUse()) return;
     reach = .58;
-    if (save.passage == 1)
+    if (onTrail())
+    {
+        arranging = true;
+        suggestion = -1;
+        events |= Engage;
+        velocity = {};
+    }
+    else if (save.passage == 1)
     {
         if (nearbyNote() == tune(save.notes))
         {
@@ -468,6 +503,12 @@ void Journey::tick(const Controls& action)
     spark = towards(spark, 0, Step * .716);
     turning = towards(turning, 0, Step);
     if (completed()) { finishTime += Step; animate(velocity); return; }
+    if (arranging && onTrail())
+    {
+        chartInput(action);
+        animate({});
+        return;
+    }
     if (save.ticks < 1000000000) ++save.ticks;
     if (rescue > 0)
     {
@@ -483,9 +524,10 @@ void Journey::tick(const Controls& action)
     footwork(action, previousPlatform);
     if (rescue <= 0)
     {
-        collect(old);
+        if (onTrail()) findLights();
+        else collect(old);
         if (training() && rescue <= 0) stamp();
-        else if (action.use) activate();
+        else if (action.use && !(events&Lift)) activate();
     }
     animate(before);
 }

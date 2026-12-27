@@ -107,7 +107,12 @@ void Score::play(const Journey& run,uint32_t events)
         tone(Sound::Chime,59,.168,.192,.03,0,false,.89);
         tone(Sound::Whoosh,65,.045,.147,.122,.008);
     }
-    if (events&Lift)
+    if ((events&Lift) && run.onTrail() && run.spent)
+    {
+        tone(Sound::Thump,44,.12,.19,.076,0,false,-.32);
+        tone(Sound::Whoosh,55,.169,.531,-.113,.016);
+    }
+    else if (events&Lift)
     {
         for (int i=0;i<5;++i) tone(Sound::Pluck,54+5*i,.154,.401,i*.183-.491,.038*i);
         tone(Sound::Whoosh,57,.136,.819,.082);
@@ -121,7 +126,7 @@ void Score::play(const Journey& run,uint32_t events)
     if (events&Pickup)
     {
         const int phrase[6] {74,76,78,81,83,81};
-        const int note=phrase[count(run.save.shards)%6];
+        const int note=phrase[count(run.onTrail()?run.lanterns:run.save.shards)%6];
         tone(Sound::Bell,note,.169,.462,.157);
         tone(Sound::Bell,note+7,.096,.571,-.277,.079);
     }
@@ -158,7 +163,12 @@ void Score::play(const Journey& run,uint32_t events)
         tone(Sound::Thump,61,.19,.148,.11);
         tone(Sound::Pluck,78,.15,.197,-.148,.09);
     }
-    if (events&Activate)
+    if (run.onTrail() && (events&Finish))
+    {
+        tone(Sound::Whale,46,.251,2.597,.393,.07,false,-.273);
+        if (run.reunited) tone(Sound::Whale,56,.167,1.617,-.497,.927,false,.171);
+    }
+    else if (events&Activate)
     {
         const int chord[7] {62,66,69,74,78,81,86};
         for (int j=0;j<((events&Finish)?7:4);++j)
@@ -217,6 +227,13 @@ void Score::mix(int16_t* output,int frames,double music,double effects,int passa
                     amount=wave(beat)+.244*randomSample;
                     levelNow*=tail*limit(time*474);
                     break;
+                case Sound::Whale:
+                {
+                    const double throat=beat+17.9*wave(t*Circle)+.127*wave(time*26.53);
+                    amount=.806*wave(throat)+.327*wave(1.997*throat)+.085*wave(3.018*throat)+.16*soft;
+                    levelNow=smooth(t*5.11)*smooth(tail*2.983);
+                    break;
+                }
                 case Sound::Whoosh:
                     amount=soft*2.24+wash*.718;
                     levelNow=tail*limit(time*13.8);

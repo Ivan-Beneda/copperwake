@@ -6,167 +6,226 @@ namespace Wake
 namespace Flight
 {
 using namespace Paper;
+using namespace Scrip;
 constexpr uint32 Notes[] {0xffac63,0x80f6d2,0xe3a0ff};
+constexpr uint32 NoteInks[] {0x903114,0x075954,0x633876};
 constexpr auto Numeral(int index)
 {
     return index==2?TEXT("III"):index==1?TEXT("II"):TEXT("I");
 }
 
-void frame(Folio& f,double x,double y,double w,double h,double r=13.)
-{
-    f.panel(x,y+3.1,w,h,r,Shade,.413);
-    f.panel(x,y,w,h,r,Shade,.949);
-}
-
 void note(Folio& f,int index,double x,double y,bool played,bool active,bool large)
 {
-    f.disc(x,y,21,played?Notes[index]:Shade);
-    f.ring(x,y,18.43,active?2.54:1.55,Notes[index],active||played?1:.681);
-    const double size=large?23:19;
-    f.print(Numeral(index),x,y-size*.5,size,played?Paper::Ink:Notes[index],Font::Book,Edge::Middle);
+    const double r=large?25:22;
+    const auto ink=NoteInks[index];
+    f.disc(x,y,r+3,Milk);
+    f.disc(x,y,r,played?ink:Milk);
+    f.ring(x,y,r,active?3.5:2,ink);
+    f.ring(x,y,r-4,1.3,played?Milk:ink,.68);
+    if (active) f.plate(Plate::Letter,x,y-r-15,32,32);
+    if (played) f.star(x+r*.76,y+r*.73,9,Milk);
+    const double size=large?24:21;
+    f.print(Numeral(index),x,y-size*.5,size,played?Milk:ink,Font::Book,Edge::Middle);
 }
 }
 
-void Voyage::drawFieldBar()
+// The compass and the envelope share one objective. The red needle is a
+// bearing in camera space. The graduations around it follow the flight log.
+void Voyage::drawDial()
 {
-    using namespace Paper;
+    using namespace Scrip;
     const auto& p=trip.save;
-    const auto area=p.passage;
-    const double x=34,y=31;
-    const double title=bigger()?33:29;
-    const double detail=bigger()?21:17;
-    const FString header=FString::Printf(TEXT("0%d    "),area+1)+heading(area);
-    const double wide=limit(FMath::Max(page.widthOf(job(area),title,Font::Display),
-                                 page.widthOf(header,detail,Font::Caps))+111,326,432);
-    Flight::frame(page,x,y,wide,104);
-    page.sunrise(x+42,y+42,22,Gold);
-    page.print(header,x+81,y+14,detail,Gold,Font::Caps,Edge::Left,1,wide-102);
-    page.print(job(area),x+80,y+40,title,Ivory,Font::Display,Edge::Left,1,wide-102);
-    // Four sections correspond to the landmarks in the flight log.
-    const double segment=(wide-42)/4;
-    for (int i=0;i<4;++i)
+    const bool run=trip.training(),trail=trip.onTrail(),big=bigger();
+    const auto to=trip.objective()-trip.feet;
+    const double dist=to.along();
+    const double bearing=angleDelta(scene.yaw,std::atan2(to.y,to.x))*360/Circle;
+    const double cx=112,cy=page.h-115;
+    const double tx=cx+88;
+    const double r=big?79:74;
+    const int tally=trail?trip.waypoint:run?trip.stamped:p.passage;
+    const int total=trail?trip.trail().dock:run?Runs[trip.course].length:4;
+    const bool clock=trip.night || run || ledger.settings.timer;
+    const double size=big?24:21;
+    const double label=big?34:30;
+    const bool tips=ledger.settings.tips;
+    const bool wide=clock || (run && race) || (trail && page.widthOf(trailName(trip.flight),label,Font::Display)>263);
+    page.mist(tx+(wide?113:58),cy+1,wide?913:733,304,.95);
+    page.mist(cx,cy+42,362,243,.639);
+    page.plate(Plate::Compass,cx,cy,2*r,2*r);
+    page.plate(Plate::Needle,cx,cy,2*r,2*r,bearing);
+    for (int i=0;i<total;++i)
     {
-        const double a=x+23+i*segment;
-        const double b=a+segment-7;
-        page.line(a,y+87,b,y+87,3.8,i<area?Mint:i==area?Gold:Line);
-        if (i<area) page.disc(b-4,y+87,4,Mint);
-        if (i==area) page.lozenge(a+segment*.5,y+87,6,Gold);
+        const double a=Circle*(.596+.308*i/FMath::Max(total-1,1));
+        const double x=cx+std::cos(a)*(r+6),y=cy+std::sin(a)*(r+6);
+        page.disc(x,y,total>14?5.1:6,Marine);
+        page.disc(x,y,total>14?3.5:4.3,i<tally?Sienna:Milk);
+        if (i==tally) page.lozenge(x,y,8,Teal);
     }
-    const double u=page.w-267;
-    Flight::frame(page,u,y,233,54,24);
-    if (received>0 && !ledger.settings.steady)
-        page.halo(u+32,y+27,43,Gold,received*.652);
-    page.star(u+30,y+27,12,Gold);
-    page.print(FString::Printf(TEXT("%02d"),count(p.shards)),u+52,y+13,26,White);
-    page.print(TEXT("/ 20"),u+86,y+17,bigger()?20:18,Quiet,Font::Book,Edge::Left,1,45);
-    page.line(u+135,y+14,u+135,y+40,1.3,Quiet,.43);
-    page.ring(u+159,y+27,10.7,2.81,Mint);
-    page.print(FString::FromInt(count(p.rings)),u+180,y+13,26,White);
-    page.print(TEXT("/ 3"),u+199,y+17,bigger()?20:18,Quiet,Font::Book,Edge::Left,1,30);
-    if (ledger.settings.timer || trip.night)
+    const bool close=run && trip.pad==trip.nextPost() && dist<StampRadius;
+    if (close || trip.canUse())
     {
-        Flight::frame(page,page.w-174,y+67,140,41,20);
-        const auto tone=trip.night?(trip.remaining()<15*Hertz?Coral:Mint):Ivory;
-        page.print(dialTime(trip.night?trip.remaining():p.ticks),page.w-105,y+74,bigger()?25:22,tone,
-                   Font::Book,Edge::Middle,1,123);
+        page.plate(Plate::Wax,cx,cy,65,65);
+        if (run && trip.dwell>0)
+            page.ring(cx,cy,39,5,Paper::Gold,1,-Circle*.25,Circle*trip.dwell/StampTicks);
     }
-    const double v=page.h-62;
-    if (ledger.settings.tips)
+    const int pad=trip.pad<0 && trip.rescue<=0 && trip.velocity.z<0?trip.below():-1;
+    const bool landing=tips && pad>=0 && pad!=trip.departed;
+    const double dz=landing?FMath::Max(0.,trip.feet.z-trip.platform(pad).z):0;
+    const auto distance=FString::Printf(TEXT("%d m"),int32(FMath::CeilToInt(dist)));
+    const auto measure=FString::Printf(TEXT("%.1f m"),dz);
+    const auto fall=sk()?measure.Replace(TEXT("."),TEXT(",")):measure;
+    page.print(landing?fall:distance,cx+(landing?10:0),page.h-47,size,landing?Teal:Marine,
+               Font::Book,Edge::Middle,1,93);
+    if (landing)
     {
-        Flight::frame(page,x,v-10,controller?303:279,49,17);
-        const double k=controller?x+36:x+29;
-        const double size=bigger()?23:20;
-        page.key(controller?TEXT("View"):TEXT("Tab"),k+3,v+14,31,Quiet);
-        page.print(say(TEXT("Denník"),TEXT("Log")),k+39,v+14-size*.5,size,Ivory);
-        page.key(controller?TEXT("Menu"):TEXT("Esc"),x+(controller?185:165),v+14,31,Quiet);
-        page.print(say(TEXT("Pauza"),TEXT("Pause")),x+(controller?226:198),v+14-size*.5,size,Ivory);
-        // The small shadow marks the point of contact. The altimeter distinguishes
-        // a real landing beneath Pip from a terrace in the distance.
-        const int below=trip.pad<0 && trip.rescue<=0 ? trip.below() : -1;
-        if (below>=0 && below!=trip.departed && trip.velocity.z<0)
+        const double left=cx-FMath::Min(46.5,page.widthOf(fall,size)*.5)-7;
+        page.line(left-6,page.h-40,left,page.h-34,2,Teal);
+        page.line(left,page.h-34,left+6,page.h-40,2,Teal);
+        page.line(left-8,page.h-29,left+8,page.h-29,2.1,Teal);
+    }
+
+    const FString header=trail?FString::Printf(TEXT("%02d    "),trip.flight+1)+trailRegion(trip.flight):
+                         run?FString(say(TEXT("PEČIATKA"),TEXT("STAMP")))+
+                             FString::Printf(TEXT("    %d / %d"),trip.stamped+1,total):
+                         FString::Printf(TEXT("0%d    "),p.passage+1)+heading(p.passage);
+    const FString task=trail?trailName(trip.flight):run?runTitle(trip.course):job(p.passage);
+    const double row=cy-(tips?71:58);
+    page.print(header,tx+1,row,big?20:17.5,Sienna,trail?Font::Book:Font::Caps,Edge::Left,1,332);
+    page.print(task,tx-1,row+23,label,Black,Font::Display,Edge::Left,1,353);
+    const double at=row+85;
+    if (trail)
+    {
+        for (int i=0;i<LightCount;++i)
         {
-            const double height=FMath::Max(0.,trip.feet.z-trip.platform(below).z);
-            Flight::frame(page,page.w-248,v-10,214,49,17);
-            page.ring(page.w-220,v+14,10,3.4,Mint);
-            const FString distance=FString::Printf(TEXT("%.1f m"),height);
-            page.print(say(TEXT("Dopad"),TEXT("Landing")),page.w-198,v+14-size*.5,size,Ivory,
-                       Font::Book,Edge::Left,1,75);
-            page.print(distance,page.w-49,v+14-size*.5,size,Mint,Font::Book,Edge::Right,1,72);
+            const bool lit=!!(trip.lanterns&(1u<<i));
+            const double x=tx+14+i*36;
+            const double k=(received>0 && i==trip.pulse && !ledger.settings.steady)?received*2:0;
+            if (k>0) page.halo(x,at,40,Paper::Gold,k);
+            page.plate(lit?Plate::Lit:Plate::Lantern,x,at-2*k,24+4*k,44+8*k);
         }
+        page.print(FString::Printf(TEXT("%d / %d"),tally,total),tx+125,at-size*.5,size,Marine);
+    }
+    else if (run)
+    {
+        const FString target=race?FString(say(TEXT("Rekord  "),TEXT("Best  ")))+dialTime(ledger.book.fastTrace[trip.course].duration):
+            FString(say(TEXT("Zlato do "),TEXT("Gold in ")))+FString::FromInt(Runs[trip.course].parSeconds)+TEXT(" s");
+        page.print(target,tx,at-size*.5,size,Teal,Font::Book,Edge::Left,1,180);
+    }
+    else
+    {
+        if (received>0 && !ledger.settings.steady) page.halo(tx+12,at,44,Paper::Gold,received*1.67);
+        page.star(tx+11,at,13,Sienna);
+        page.print(FString::Printf(TEXT("%d / 20"),count(p.shards)),tx+31,at-size*.5,size,Marine);
+        page.ring(tx+126,at,10,3.8,Teal);
+        page.print(FString::Printf(TEXT("%d / 3"),count(p.rings)),tx+146,at-size*.5,size,Marine);
+    }
+    if (clock)
+    {
+        const bool alarm=trip.night && trip.remaining()<15*Hertz;
+        page.line(tx+224,at-11,tx+224,at+11,1.4,Rule);
+        page.print(dialTime(trip.night?trip.remaining():p.ticks),tx+239,at-size*.57,size+2,
+                   alarm?SealRed:Marine,Font::Book,Edge::Left,1,118);
+        if (alarm) page.strike(tx+237,at+16,107);
+    }
+    if (tips && trip.rescue<=0)
+    {
+        const auto* map=trail?say(TEXT("Mapa"),TEXT("Map")):run?say(TEXT("Plán trate"),TEXT("Route map")):
+                        say(TEXT("Denník"),TEXT("Log"));
+        const double y=page.h-40;
+        page.key(controller?TEXT("View"):TEXT("Tab"),tx+24,y,31,Marine);
+        page.print(map,tx+59,y-size*.5,size,Slate,Font::Book,Edge::Left,1,113);
+        const auto* key=run && race?(controller?TEXT("Y"):TEXT("G")):trail || run?(controller?TEXT("RB"):TEXT("C")):
+                        controller?TEXT("Menu"):TEXT("Esc");
+        const auto* sub=run && race?(showBird?say(TEXT("Skryť lastovičku"),TEXT("Hide swallow")):
+                                say(TEXT("Ukázať lastovičku"),TEXT("Show swallow"))):
+                        trail || run?say(TEXT("Smer"),TEXT("Aim")):say(TEXT("Pauza"),TEXT("Pause"));
+        const double ux=tx+(run?190:165);
+        page.key(key,ux,y,31,Marine);
+        page.print(sub,ux+35,y-size*.5,size,Slate,Font::Book,Edge::Left,1,168);
     }
 }
 
-void Voyage::drawCompass()
+void Voyage::drawLift()
 {
-    using namespace Paper;
+    using namespace Scrip;
+    if (trip.rescue>0) return;
+    const double x=page.w-66,y=page.h-51;
+    const double size=bigger()?24:21;
+    const FString label=trip.spent?say(TEXT("Bez zdvihu"),TEXT("Lift spent")):say(TEXT("Zdvih"),TEXT("Lift ready"));
+    const double extent=FMath::Min(137.,page.widthOf(label,size));
+    page.mist(x-95,y,429,113,.965);
+    page.plate(trip.spent?Plate::Folded:Plate::Lift,x,y,49,54);
+    page.print(label,x-36,y-size*.5,size,trip.spent?Slate:Teal,Font::Book,Edge::Right,1,137);
+    if (ledger.settings.tips) page.key(trailControls(true),x-61-extent,y,31,trip.spent?Slate:Teal);
+}
+
+void Voyage::drawMarker()
+{
+    using namespace Scrip;
     const int stage=trip.save.passage;
     if (trip.rescue>0 || trip.canUse() || stage>=4) return;
     if (!trip.training() && stage==1 && trip.pad==10) return;
     Point target=trip.objective();
     const double distance=(target-trip.feet).along();
     if (distance<1.46) return;
-    target.z+=trip.training()?2.44:stage==2 ? 4.091 : stage==1?1.724:2.174;
+    const bool trail=trip.onTrail();
+    target.z+=trail?1.39:trip.training()?2.44:stage==2?4.091:stage==1?1.724:2.174;
     FVector2D loc=FVector2D::ZeroVector;
     const bool visible=player->ProjectWorldLocationToScreen(cm(target),loc,true);
     const bool moving=!ledger.settings.steady;
     const double rise=moving?std::sin(seconds*2.7)*3.1:0;
     double x=loc.X/page.units,y=loc.Y/page.units;
-    const bool side=(!visible || x<34 || x>page.w-34);
-    if (side)
+    if (!visible || x<34 || x>page.w-34)
     {
         const Point to=target-trip.feet;
         const double diff=angleDelta(scene.yaw,std::atan2(to.y,to.x));
-        x=diff<0?43:page.w-43;
-        y=.48*page.h;
-        page.disc(x,y,22,Shade,.92);
-        const int sign=diff<0?-1:1;
-        page.line(x-sign*6,y-9,x+sign*5,y,3,Gold);
-        page.line(x+sign*5,y,x-sign*6,y+9,3,Gold);
+        page.plate(Plate::Letter,diff<0?42:page.w-42,page.h*.48,44,44,diff<0?90:-90);
         return;
     }
-    if (y<28 || y>page.h-117 || (y<155 && (x<485 || x>page.w-316))) return;
-    if (promptTime>0 && y<210 && std::abs(x-page.w*.5)<page.w*.24) return;
+    // Stamp runs already carry a full 3D winged envelope at this very stop.
+    // Keep only the off-screen cue in that mode.
+    if (trip.training()) return;
+    // Never hide Pip's head, a bell, or a distant contact shadow.
+    if (y<28 || y>page.h-158 || (promptTime>0 && y<167 && std::abs(x-page.w*.5)<page.w*.24)) return;
+    if (std::abs(x-page.w*.5)<88 && y>page.h*.5-131 && y<page.h*.5+147)
+        y=page.h*.5-131;
     y+=rise;
-    const double r=limit(11.1+distance*.124,11,15);
-    page.lozenge(x,y,r+3.7,Shade,.969);
-    page.lozenge(x,y,r,Gold);
-    page.lozenge(x,y,r*.669,Paper::Ink);
-    page.disc(x,y,r*.268,Ivory);
-    page.line(x-4.9,y+r+8,x,y+r+13,2.3,Gold);
-    page.line(x,y+r+13,x+4.9,y+r+8,2.3,Gold);
+    const double side=limit(37+distance*.27,41,49);
+    page.halo(x,y+3,side,Paper::Ivory,.73);
+    page.plate(Plate::Letter,x,y,side,side);
 }
 
 void Voyage::drawPursuit(const FString& key,const FString& text,uint32 tint)
 {
-    using namespace Paper;
-    const double cap=page.w*.5;
-    const double y=page.h-84;
-    const double font=bigger()?26:23;
-    const double keyHeight=bigger()?39:35;
-    const double keyW=FMath::Max(keyHeight,page.widthOf(key,keyHeight*.56)+keyHeight*.48);
-    const double textW=page.widthOf(text,font);
-    const double left=ledger.settings.tips?(trip.training()?259.:349.):35.;
-    const double right=trip.training()?(race?294.:35.):263.;
-    const double width=limit(textW+keyW+64,179,page.w-left-right);
-    const double x=limit(cap-width*.5,left,page.w-right-width);
-    Flight::frame(page,x,y,width,58,21);
-    page.key(key,x+18+keyW*.5,y+29,keyHeight,tint);
-    page.print(text,x+keyW+34,y+29-font*.5,font,White,Font::Book,Edge::Left,1,width-keyW-51);
+    using namespace Scrip;
+    // A handwritten margin note, kept clear of the landing silhouette.
+    const double edge=page.w-49;
+    const double by=page.h-(trip.onTrail()?130:80);
+    const double size=bigger()?28:25;
+    const double cap=bigger()?42:38;
+    const uint32 ink=tint==Paper::Mint?Teal:tint==Flight::Notes[2]?Flight::NoteInks[2]:Sienna;
+    const double keyW=FMath::Max(cap,page.widthOf(key,cap*.59)+cap*.57);
+    const double maxText=FMath::Min(528.,page.w-683-keyW);
+    const double width=FMath::Min(page.widthOf(text,size),maxText);
+    const double offset=width+keyW+20;
+    page.mist(edge-offset*.5,by+4,offset*1.46+159,148,.958);
+    page.key(key,edge-offset+keyW*.5,by,cap,ink);
+    page.print(text,edge,by-size*.52,size,Marine,Font::Book,Edge::Right,1,maxText);
+    const double span=FMath::Min(width*.78,131.);
+    page.plate(Plate::Quill,edge-span*.54,by+size*.83,span,span*.21,-1);
 }
 
 void Voyage::drawPiano()
 {
-    // A wide chapter name and enlarged type can use 432 points at 4:3.
-    const double cx=FMath::Max(610.,page.w*.5);
-    const double y=52;
-    const double width=241;
-    Flight::frame(page,cx-width*.5,y-19,width,65,21);
+    const double cx=page.w*.5;
+    const double y=65;
+    page.mist(cx,y+11,467,206,.93);
     for (int j=0;j<3;++j)
     {
         const int i=trip.tune(j);
         const double offset=(j-1)*76;
         Flight::note(page,i,cx+offset,y+13,j<trip.save.notes,j==trip.save.notes,bigger());
-        if (j<2) page.line(cx+offset+27,y+13,cx+offset+48,y+13,1.41,Paper::Gold,.822);
+        if (j<2) page.line(cx+offset+27,y+13,cx+offset+48,y+13,1.41,Scrip::Sienna,.822);
     }
     for (int i=0;i<3;++i)
     {
@@ -222,14 +281,9 @@ void Voyage::drawGuidance()
     }
     if (pad==0)
     {
-        const double width=sk()?529:474;
-        const double x=FMath::Max(page.w*.5,349.+width*.5),y=page.h-84;
-        Flight::frame(page,x-width*.5,y,width,58,20);
-        page.key(controller?TEXT("LS"):TEXT("W A S D"),x-width*.5+74,y+29,32,Gold);
-        page.print(say(TEXT("Pohyb"),TEXT("Move")),x-width*.5+143,y+18,22,White);
-        page.line(x-11,y+15,x-11,y+43,1,Quiet,.542);
-        page.key(jump,x+76,y+29,32,Gold);
-        page.print(say(TEXT("Skok"),TEXT("Jump")),x+151,y+18,22,White);
+        const bool start=trip.motion<.11 && trip.elapsed<3.25;
+        if (start) drawPursuit(controller?TEXT("LS"):TEXT("WASD"),say(TEXT("Vykroč k majáku"),TEXT("Move toward the beacon")));
+        else drawPursuit(jump,say(TEXT("Odraz sa z okraja"),TEXT("Jump from the edge")));
     }
     else if (pad==1 || pad==2)
         drawPursuit(jump,say(TEXT("Na krátky skok stačí ťuknúť"),TEXT("Tap for a short jump")));
@@ -253,34 +307,39 @@ void Voyage::drawGuidance()
 void Voyage::drawFlight()
 {
     if (trip.training()) { drawRun(); return; }
-    drawFieldBar();
-    drawCompass();
+    drawDial();
+    drawMarker();
     drawGuidance();
 }
 
 void Voyage::drawLock()
 {
-    using namespace Paper;
+    using namespace Scrip;
     const double x=66,y=(page.h-810)*.5;
     const double panelW=FMath::Min(534.,page.w*.419);
-    page.rectangle(0,0,x+panelW,page.h,Shade,.941);
-    page.shade(x+panelW,0,limit(page.w*.18-138,68,124),page.h,Shade,.86);
-    page.print(say(TEXT("03    HVIEZDNE HODINY"),TEXT("03    STAR CLOCK")),x,y+72,bigger()?21:17,Gold,Font::Caps);
-    page.print(say(TEXT("Zoraď prstence"),TEXT("Align the rings")),x-4,y+115,51,Ivory,
+    page.stationery(x+panelW+22);
+    page.plate(Plate::Sphere,x+panelW-121,y+411,413,413,0,.112);
+    page.print(say(TEXT("03    HVIEZDNE HODINY"),TEXT("03    STAR CLOCK")),x,y+72,bigger()?21:17,Sienna,Font::Caps);
+    page.print(say(TEXT("Zoraď prstence"),TEXT("Align the rings")),x-4,y+115,51,Marine,
                 Font::Display,Edge::Left,1,panelW-50);
     page.paragraph(say(TEXT("Otoč všetky tri značky nahor. Každý prstenec pohne aj nasledujúcim. Vnútorný otáča vonkajší."),
                        TEXT("Bring all three marks to the top. Each ring turns the next one too. The inner ring turns the outer ring.")),
-                   x,y+187,panelW-51,bigger()?24:22,White,1.25);
+                   x,y+187,panelW-51,bigger()?24:22,Black,1.25);
     const TCHAR* names[] {say(TEXT("Vonkajší"),TEXT("Outer ring")),
                           say(TEXT("Stredný"),TEXT("Middle ring")),
                           say(TEXT("Vnútorný"),TEXT("Inner ring"))};
     for (int i=0;i<3;++i)
     {
         const bool current=trip.highlighted==i;
-        const uint32 tint=current?Paper::Ink:Ivory;
+        const uint32 tint=current?Sienna:Marine;
         const double y0=y+327+56*i;
-        page.panel(x,y0,panelW-56,49,7,current?Gold:Deep);
-        page.disc(x+31,y0+24,14,Night);
+        if (current)
+        {
+            page.strike(x+51,y0+46,panelW-123,.934);
+            page.plate(Plate::Quill,x+17,y0+44,46,16,-14);
+        }
+        else page.line(x+47,y0+46,x+panelW-77,y0+46,1,Brass,.46);
+        page.disc(x+31,y0+24,15,Marine);
         page.ring(x+31,y0+24,9.24,2.33,Flight::Notes[i]);
         const double a=quarter(trip.save.bands,i)*Circle*.25;
         page.lozenge(x+31-9.24*std::sin(a),y0+24-9.24*std::cos(a),4.6,Flight::Notes[i]);
@@ -288,7 +347,7 @@ void Voyage::drawLock()
         if (trip.suggestion==i)
             page.print(say(TEXT("RADA"),TEXT("HINT")),x+panelW-75,y0+15,bigger()?20:16,tint,Font::Caps,Edge::Right);
         else if (!quarter(trip.save.bands,i))
-            page.star(x+panelW-86,y0+24,10.4,current?Paper::Ink:Mint);
+            page.star(x+panelW-86,y0+24,10.4,current?Sienna:Teal);
     }
     const bool gamepad=controller;
     struct Action { const TCHAR* key; const TCHAR* title; };
@@ -301,42 +360,52 @@ void Voyage::drawLock()
     {
         const double mx=x+37+(i%2)*(panelW-36)*.5;
         const double my=y+556+(i/2)*61;
-        page.key(acts[i].key,mx,my,bigger()?37:32,Gold);
-        page.print(acts[i].title,mx+51,my-(bigger()?12:11),bigger()?24:21,Ivory);
+        page.key(acts[i].key,mx,my,bigger()?37:32,Sienna);
+        page.print(acts[i].title,mx+51,my-(bigger()?12:11),bigger()?24:21,Marine);
     }
 }
 
 void Voyage::drawBanner()
 {
-    using namespace Paper;
-    if (flash>0) page.rectangle(0,0,page.w,page.h,Gold,flash*.249);
+    using namespace Scrip;
+    const double cx=page.w*.5;
+    if (flash>0 && !ledger.settings.steady) page.rectangle(0,0,page.w,page.h,Paper::Gold,flash*.17);
     if (trip.rescue>0)
     {
         const double k=smooth(std::sin(trip.rescue/.778*Circle*.5));
-        page.rectangle(0,0,page.w,page.h,Shade,.929*k);
-        page.sunrise(page.w*.5,page.h*.5,46,Gold,k);
-        if (missed) page.print(say(TEXT("Minul si kruh"),TEXT("Missed halo")),page.w*.5,
-                              page.h*.5+80,26,Ivory,Font::Book,Edge::Middle,k);
+        const double y=page.h*.5;
+        page.rectangle(0,0,page.w,page.h,Cream,.898*k);
+        page.plate(Plate::Wings,cx,y,265,132,0,k);
+        page.print(missed?say(TEXT("Minul si kruh"),TEXT("Missed halo")):
+                          say(TEXT("Návrat na plošinu"),TEXT("Returning to the dock")),
+                   cx,y+87,31,Marine,Font::Display,Edge::Middle,k);
         return;
     }
     if (promptTime<=0 || banner.IsEmpty()) return;
-    const double size=bigger()?25.:22.;
-    const double width=limit(page.widthOf(banner,size)+76,214,page.w*.45);
+    const double size=bigger()?29:26;
+    const double width=FMath::Min(page.widthOf(banner,size,Font::Display),page.w*.49);
     const bool piano=trip.save.passage==1 && (trip.feet-Islands[10].home).along()<5.21;
-    const bool narrow=sheet==Page::Play && page.w-width<968;
-    const double y=piano||narrow?169:68;
-    const double x=page.w*.5-width*.5;
     const double opacity=limit(promptTime*6.684);
-    page.panel(x,y-22,width,45,19,Shade,.94*opacity);
-    page.star(x+25,y,9,bannerColor,opacity);
-    page.print(banner,x+46,y-size*.5,size,bannerColor,Font::Book,Edge::Left,opacity,width-65);
+    const double y=(piano?158:65)-(ledger.settings.steady?0:8*(1-opacity));
+    const auto ink=bannerColor==Paper::Coral?SealRed:bannerColor==Paper::Mint?Teal:Marine;
+    const double side=width*.5+36;
+    page.mist(cx,y,width*1.63+253,177,opacity*.962);
+    page.print(banner,cx,y-size*.5,size,ink,Font::Display,Edge::Middle,opacity,page.w*.49);
+    for (int i : {-1,1})
+    {
+        const double x=cx+i*side;
+        page.star(x,y,10,Sienna,opacity);
+        page.line(x+i*18,y,x+i*49,y,1.8,Sienna,.837*opacity);
+        page.disc(x+i*54,y,2.4,Marine,opacity);
+    }
 }
 
 void Voyage::drawNotice()
 {
-    if (!ledger.fault) return;
-    page.panel(page.w-398,page.h-76,363,43,11,Paper::Shade,.967);
+    if (!ledger.fault && !ledger.bookFault) return;
+    const double cx=page.w*.5;
+    page.mist(cx,209,683,121,1);
     page.print(say(TEXT("Postup sa nepodarilo uložiť."),TEXT("Could not save your progress.")),
-               page.w-217,page.h-65,20,Paper::Coral,Font::Book,Edge::Middle);
+               cx,197,24,Scrip::SealRed,Font::Book,Edge::Middle);
 }
 }

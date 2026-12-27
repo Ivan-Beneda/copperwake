@@ -248,6 +248,20 @@ UProceduralMeshComponent* Foundry::cast(Model& m, Ink ink, USceneComponent* pare
     return obj;
 }
 
+void Foundry::refit(UProceduralMeshComponent*& part,Model& model,Ink ink,
+                    USceneComponent* parent,bool shadow)
+{
+    if (!part)
+    {
+        part=cast(model,ink,parent,shadow);
+        return;
+    }
+    const auto* old=part->GetProcMeshSection(0);
+    triangles+=(model.section.ProcIndexBuffer.Num()-(old?old->ProcIndexBuffer.Num():0))/3;
+    model.section.bEnableCollision=false;
+    part->SetProcMeshSection(0,model.section);
+}
+
 UMaterialInstanceDynamic* Foundry::dynamic(Ink ink)
 {
     return UMaterialInstanceDynamic::Create(materials[uint8(ink)],actor);

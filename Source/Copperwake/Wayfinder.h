@@ -14,6 +14,7 @@ public:
     int target() const { return destination; }
 
 private:
+    Controls trailPilot(const Journey& run);
     bool detours = false;
     bool soaring = false;
     int destination = -1;

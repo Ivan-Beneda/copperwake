@@ -536,8 +536,11 @@ static void music()
     std::cout << "Stereo PCM peak " << peak << ", RMS " << rms << "\n";
 }
 
+void starTrailTests();
+
 int main()
 {
+    starTrailTests();
     require(CourierArt::checkPoses(), "courier motion");
     movement();
     rings();

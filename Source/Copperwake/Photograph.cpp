@@ -124,7 +124,7 @@ void Voyage::photoInput(double dt)
 void Voyage::drawPhoto()
 {
     if (!savedImage.IsEmpty() || blank) return;
-    using namespace Paper;
+    using namespace Scrip;
     const double y=page.h-62;
     struct Tool { const TCHAR* key; const TCHAR* label; };
     const Tool rows[]{
@@ -134,12 +134,20 @@ void Voyage::drawPhoto()
         {controller?TEXT("A"):TEXT("Enter"),say(TEXT("Uložiť"),TEXT("Save"))},
         {controller?TEXT("B"):TEXT("Esc"),say(TEXT("Späť"),TEXT("Back"))}
     };
-    page.panel(page.w*.5-422,y-28,844,57,23,Shade,.936);
+    for (int i : {-1,1})
+    for (int j : {-1,1})
+    {
+        const auto corner=FVector2D(page.w*(i+1)*.5-i*35,page.h*(j+1)*.5-j*34);
+        page.line(corner.X,corner.Y,corner.X-i*69,corner.Y,2.4,Milk);
+        page.line(corner.X,corner.Y,corner.X,corner.Y-j*62,2.4,Milk);
+        page.lozenge(corner.X,corner.Y,6,Sienna);
+    }
     for (int i=0;i<5;++i)
     {
         const double x=page.w*.5-366+169*i;
-        page.key(rows[i].key,x,y,32,i==3?Gold:Ivory);
-        page.print(rows[i].label,x+44,y-10,20,White);
+        page.mist(x+42,y,281,117,.978);
+        page.key(rows[i].key,x,y,32,i==3?Sienna:Marine);
+        page.print(rows[i].label,x+44,y-10,20,Black);
     }
     drawBanner();
 }

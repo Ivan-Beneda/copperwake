@@ -4,18 +4,22 @@ Pip carries the last ray of dawn in a sealed envelope. Jump between the observat
 
 **Windows · Unreal Engine 5.9 · C++ · Single player · Slovensky / English**
 
-[Windows releases](https://github.com/Ivan-Beneda/copperwake/releases) · [Slovenský návod](docs/sk.md) · [Build and capture](docs/build.md) · [How it works](docs/design.md) · [Stamp runs](docs/post-office.md) · [Verification](docs/verification.md)
+**New in 1.2.0** · [The Whale Trail](#the-whale-trail) follows a brass whale across twelve lighthouses. Start the story directly from the title screen.
 
-![Pip flying over the observatory islands](docs/preview.webp)
+[Windows releases](https://github.com/Ivan-Beneda/copperwake/releases) · [Slovenský návod](docs/sk.md) · [Build and capture](docs/build.md) · [How it works](docs/design.md) · [Stamp runs](docs/post-office.md) · [Whale Trail](docs/whale-trail.md) · [Flight instruments](docs/air-mail.md) · [Verification](docs/verification.md)
 
-[Watch both routes with captions](https://ivan-beneda.vezen.chatgpt.site/?p=copperwake&lang=en) · [Pozrieť oba lety](https://ivan-beneda.vezen.chatgpt.site/?p=copperwake)
+![Pip at the sky post beside a winged envelope and the title letter](docs/letterpress.webp)
 
-The direct daytime run lasts 39 seconds. The 35-second edit shows how to collect the extra lights. Both recordings use scripted inputs in the Shipping build, keep the game's audio and reveal the ending. The text tracks match the frame ranges from [Showcase.ps1](Scripts/Showcase.ps1).
+[Watch the flights with captions](https://ivan-beneda.vezen.chatgpt.site/?p=copperwake&lang=en) · [Pozrieť lety s titulkami](https://ivan-beneda.vezen.chatgpt.site/?p=copperwake)
+
+The 39-second direct run and the 35-second all-lights [edit](Scripts/Showcase.ps1) show both daytime endings. The 21-second [Wheat Quay run](docs/build.md#check-the-whale-trail) visits all three lanterns. The [four-region film](Scripts/WhaleFilm.ps1) includes the last constellation and the reunion. All four recordings use scripted inputs, the Windows Shipping build and its own stereo mix.
 
 | Route | Slovenčina | English |
 | --- | --- | --- |
 | Direct | [Titulky](docs/copperwake.sk.vtt) | [Captions](docs/copperwake.en.vtt) |
 | All lights | [Titulky](docs/copperwake-all.sk.vtt) | [Captions](docs/copperwake-all.en.vtt) |
+| Wheat Quay | [Titulky](docs/copperwake-whale.sk.vtt) | [Captions](docs/copperwake-whale.en.vtt) |
+| Four regions | [Titulky](docs/copperwake-skies.sk.vtt) | [Captions](docs/copperwake-skies.en.vtt) |
 
 ## Play
 
@@ -36,11 +40,25 @@ This short platform adventure introduces a move or puzzle at each of its four st
 | Enter photo mode | P | D-pad up |
 | Pause | Esc | Menu |
 
+Read the red end of the [compass needle](docs/air-mail.md) as the direction to the next objective. The dots count stops along the route. In flight, watch the number below the dial. With flight tips on, a downward arrow replaces the usual distance reading with your height over the next landing. The wax seal covers the needle when you can use the instrument or stamp the letter.
+
 Tap for the first short jumps. At a long gap, run to the edge, jump and keep holding. Steer through the halo and release when the turquoise landing mark appears. The striped updraft platforms give a higher jump. **Landing assistance** adds timing and landing margin and folds the wings over a nearby destination.
 
 In the garden, stand on the numbered chimes and play them in the order shown. At the clock, A and D select a ring. E turns that ring and its neighbour. H suggests the next turn, R resets the rings and Esc steps away.
 
-![A letter from the sky post](docs/courier.webp)
+![A courier in brass armour and a red scarf on the first deck](docs/portrait.webp)
+
+## The Whale Trail
+
+A little bell has washed up beside the windmill. Vela, a brass whale, is looking for her calf. Select **The Whale Trail** from the title screen to carry the bell through twelve lighthouse routes. Each keeper writes back when you finish the local star chart.
+
+![Pip takes off among the windmills as Vela passes overhead](docs/whale.webp)
+
+Press **Space** to jump and hold to glide. **E** gives one extra lift in the air. Landing restores it. Use **C** to face the next deck and **Tab** to see a map of the route. At the lighthouse, connect the stars using each line once. You can draw by clicking a neighbouring star, or cycle with **A** and **D** and connect with **E**. **H** offers a hint. **R** undoes a line.
+
+Three regional forks lead to the northern lights. The short route takes nine flights. Bring home all 36 lanterns across the twelve routes for the reunion. There is also one comet per route for a fast, clean flight with every lantern. The atlas keeps every flight’s last landing, lanterns and unfinished chart on this PC. Select **Resume** on a route to continue. Your daytime delivery stays separate.
+
+[Flight controls, endings and how the puzzles work](docs/whale-trail.md)
 
 ## Stamp runs
 
@@ -48,17 +66,17 @@ Lea needs ribbon for a swallow's nest. Teo's ferry is waiting for its bell. Ina 
 
 Choose **Stamp runs** on the title screen. Press **C** or **RB** to face the winged envelope, land in its brass circle and pause for the seal. Use **Tab** to trace the route. A fall or **R** returns you to the last stamp, even if it is riding a ferry. Cross the glowing halo before landing on a long leg.
 
-![The post run above the clouds](docs/post-run.webp)
+![Flying to the next winged envelope over the cloud sea](docs/stamp-run.webp)
 
-All four runs are available immediately. Finish for a copper seal, fly without recalls for silver or beat the target without recalls for gold. There is no time limit. Seals and records last until you quit. Your daytime journey and Moon Post record stay separate.
+All four runs are available immediately. Finish for a copper seal, fly without recalls for silver or beat the target without recalls for gold. There is no time limit. Seals, records and the fastest clean path on each run are saved locally. Your daytime journey and Moon Post record stay separate.
 
-Finish a clean run to unlock **Race the paper swallow** on the receipt. The folded bird follows the route you actually flew. Each stamp shows your lead or deficit against your fastest clean time. Press **G** or **Y** to hide the bird and keep the splits. See [the route table and design notes](docs/post-office.md).
+Finish a clean run to unlock **Race the paper swallow** on the receipt. The folded bird follows the route you actually flew. Each stamp shows your lead or deficit against your fastest clean time. Press **G** or **Y** in the run list to race a saved path directly. During a race, the same control hides the bird and keeps the splits. See [the route table and design notes](docs/post-office.md).
 
 ## Moon Post
 
 Complete a daytime delivery to unlock a second flight beneath the crescent moon. The moving platforms run faster. The chimes and clock have new arrangements. Pass through every halo and deliver the letter in 90 seconds. Each hidden rose shard buys four more seconds. This run keeps its own best time. Your daytime journey is preserved.
 
-![A night flight through the observatories](docs/moon.webp)
+![Pip flies through a halo under a crescent moon](docs/after-dark.webp)
 
 ## Photo mode
 

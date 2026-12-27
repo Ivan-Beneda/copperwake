@@ -2,6 +2,7 @@
 
 #include "Foundry.h"
 #include "Messenger.h"
+#include "StarYard.h"
 
 class ACameraActor;
 class APlayerController;
@@ -30,6 +31,16 @@ inline constexpr uint32 Cloth[] {0xd54433,0x147f97,0x783c92,0xba3552};
 inline constexpr uint32 Leaves[] {0xe44c32,0x2aae88,0xb63b6e,0xff8745};
 inline constexpr uint32 LeafTops[] {0xff9a38,0xc0e457,0xff7858,0xffc453};
 }
+
+void postalStandard(Model& m,FVector foot,int side,int area,double size);
+void mailRim(Model& m,double radius);
+
+struct PaperKite
+{
+    USceneComponent *body=nullptr,*wing[2]{},*tip[2]{};
+    void make(Foundry& shop,int id);
+    void glide(double elapsed,int id,bool quiet);
+};
 
 struct Rotor
 {
@@ -63,8 +74,12 @@ private:
     UExponentialHeightFogComponent* atmosphere=nullptr;
     TArray<UDirectionalLightComponent*> lights;
     bool moonlit=false;
+    int climate=-1;
+    USceneComponent* city=nullptr;
+    StarYard yard;
     Foundry shop;
     Messenger hero;
+    PaperKite formation[3];
     TArray<AActor*> scenery;
     TArray<Rotor> rotors;
     TArray<FVector> towers;
@@ -98,7 +113,7 @@ private:
     double ages[8] {};
 
     void lighting();
-    void illuminate(bool night);
+    void illuminate(bool night,int sector);
     void horizon();
     void skyline();
     static int spurGate(int id,int side);

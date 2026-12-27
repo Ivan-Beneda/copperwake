@@ -232,7 +232,7 @@ void OrbitScene::skyline()
             town.tube(Tint::Brass,a,a-up*length,.044,.035,6);
             town.spire(Tint::Lamp,a-up*length,.267);
         }
-        shop.cast(town,Ink::Enamel,nullptr,false);
+        shop.cast(town,Ink::Enamel,city,false);
     }
 
     Model remnants;
@@ -250,6 +250,6 @@ void OrbitScene::skyline()
             remnants.spire(Tint::Lamp,root+up*r*2.24,.412*r);
         }
     }
-    shop.cast(remnants,Ink::Enamel,nullptr,false);
+    shop.cast(remnants,Ink::Enamel,city,false);
 }
 }

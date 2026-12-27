@@ -1,4 +1,4 @@
-COPPERWAKE   /   1.1.0
+COPPERWAKE   /   1.2.0
 Nebeská pošta   •   The Sky Post
 Windows 64-bit   /   Unreal Engine 5.9   /   SK + EN
 
@@ -17,12 +17,15 @@ Pip má v obálke posledný lúč rána. Zanes ho na Korunu slnka.
   E             Použiť zariadenie
   R             Návrat na poslednú bezpečnú plošinu
   Tab           Letový denník alebo plán trate
-  T             Väčšie písmo v hre do ukončenia programu
+  T             Zmeniť veľkosť písma a zapamätať si ju
   P             Fotorežim. Enter uloží obrázok, Esc obnoví let.
   Esc           Pozastaviť hru alebo sa vrátiť
 
 Pri krátkom skoku stačí ťuknúť do medzerníka. Pri dlhej medzere
 sa rozbehni až k okraju. Sleduj tyrkysovú značku pod Pipom.
+Červený hrot kompasu smeruje k cieľu. Bodky na jeho okraji ukazujú
+postup. Vzdialenosť pod ním sa pri klesaní nad ďalšou plošinou
+zmení na výšku nad ňou. Vtedy sa vedľa čísla objaví šípka nad čiarou.
 V nastaveniach si môžeš zapnúť pomoc pri pristávaní.
 
 Na hodinách vyber prstenec klávesmi A a D. E otočí dva prstence.
@@ -31,6 +34,28 @@ H ti poradí ďalší krok. R vráti hádanku do pôvodného stavu.
 Po prvom doručení sa otvorí Nočná pošta. Preleť všetkými tromi
 kruhmi do 90 sekúnd. Ružový úlomok pridá štyri sekundy.
 Nočný let zachová tvoj denný postup.
+
+CESTA VEĽRYBY
+
+V hlavnej ponuke otvor Cestu veľryby a vyber Obilné mólo. Vela
+hľadá svoje mláďa. Pomôž jej rozsvietiť súhvezdia pri majákoch.
+
+Drž medzerník na plachtenie. Na vrchole skoku stlač E na ďalší
+zdvih. Po pristátí sa mech doplní. C ťa otočí k ďalšej plošine.
+Na mape pod Tab nájdeš aj odbočky k trom lampášom. Obálka ukazuje
+tvoju polohu, krúžok ďalší cieľ a hviezdy zostávajúce lampáše.
+
+Na móle pri majáku stlač E. Prejdi každú čiaru práve raz. Klikni
+na susednú hviezdu alebo ju vyber klávesmi A a D a potvrď cez E.
+H poradí, R vráti poslednú čiaru, G zmaže kresbu, Esc zavrie mapu.
+Na ovládači použi krížový ovládač, A, Y, LB, RB a B.
+
+Pozbieraj 36 lampášov v 12 letoch a uvidíš druhý koniec príbehu.
+Hra si pre každú trasu zapamätá poslednú hlavnú plošinu, lampáše,
+čas aj nakreslené čiary. Otvor atlas a vyber let s nápisom Pokračovať.
+Na móle stlač E a dokonči kresbu. V ponuke počas pauzy môžeš začať
+vybraný let odznova. Získané kométy a dokončené lety ti zostanú.
+Denná pošta sa ukladá zvlášť.
 
 POŠTOVÉ TRATE
 
@@ -41,11 +66,12 @@ preleť svietiacim kruhom. Kláves R ťa vráti k poslednej pečiatke.
 
 Za doručenie máš medenú pečať, za čistý let striebornú. Ak zvládneš
 čistý let aj v cieľovom čase, dostaneš zlatú. Čas hru neukončí.
-Rekordy a pečate platia do zavretia hry. Uložená cesta ostáva.
+Rekordy, pečate a čistá trasa zostanú uložené v počítači.
 
 Po lete bez návratov vyber Predbehni lastovičku. Papierový vtáčik
 letí po tvojej najrýchlejšej čistej trase. Pri každej pečiatke vidíš
-časový rozdiel. Kláves G alebo tlačidlo Y vtáčika skryje.
+časový rozdiel. Kláves G alebo tlačidlo Y vtáčika skryje. V zozname
+tratí tým istým tlačidlom rovno odštartuješ odvetu.
 
 ENGLISH
 
@@ -63,12 +89,15 @@ Take it all the way to the Sun Crown.
   E             Use an instrument
   R             Recall to the last safe landing
   Tab           Flight log or route map
-  T             Larger flight text until you quit
+  T             Change and save the flight text size
   P             Photo mode. Enter saves a shot, Esc resumes the flight.
   Esc           Pause or go back
 
 Tap jump across the first short gaps. Run right to the edge for
 a longer flight. Watch for the turquoise marker below Pip.
+The red needle points towards your objective. Dots on the compass
+show your progress. As you descend over another landing, the range
+changes to height above that surface. Look for an arrow over a line.
 Landing assistance is available in Options.
 
 At the clock use A and D to select a ring. E turns two rings.
@@ -77,6 +106,28 @@ H suggests your next turn. R resets the puzzle.
 Deliver your first letter to unlock Moon Post. Fly through all three
 halos within 90 seconds. Each rose shard adds four seconds.
 A night flight keeps the daytime checkpoint intact.
+
+THE WHALE TRAIL
+
+Open The Whale Trail on the title screen and choose Wheat Quay.
+Vela has lost her calf. Help her light the lighthouse constellations.
+
+Hold Space to glide. Press E at the top of a jump to lift again.
+Landing refills the bellows. Press C to face the next deck. Tab
+shows your position as a letter, a ring around your next landing
+and stars over any lanterns you can still collect.
+
+Press E at a lighthouse. Use every line once. Click a neighbouring
+star or select with A and D and connect with E. H offers a hint,
+R undoes a line, G resets the chart and Esc closes it. On a
+controller use the D-pad, A, Y, LB, RB and B.
+
+Collect 36 lanterns in 12 flights for the second ending.
+Each flight keeps a checkpoint with the last main deck, lanterns,
+elapsed flight time and unfinished star chart. Select the route marked
+Resume in the atlas. Press E at the pier to continue the drawing.
+Restart from the pause menu for a fresh attempt. Completed charts
+and comets stay in the atlas. The Dawn Post save stays separate.
 
 STAMP RUNS
 
@@ -87,12 +138,13 @@ the last stamp, even on a moving ferry.
 
 Finishing earns a copper seal. Finish without recalls for silver,
 and meet the target time without recalls for gold. There is no time
-limit. Your seals and best times last until you quit. Your regular
-delivery stays saved separately.
+limit. The game saves seals, records and the fastest clean path
+locally, separate from your regular delivery.
 
 Finish without recalls and select Race the paper swallow. The bird
 follows your fastest clean route. Compare your split at each stamp.
-Press G or Y to hide the bird and keep the split times.
+Press G or Y to hide the bird and keep the split times. Press the
+same button in the list of runs to race a saved path directly.
 
 OVLÁDAČ   /   CONTROLLER
 
@@ -106,6 +158,10 @@ ULOŽENÉ SÚBORY   /   LOCAL FILES
 
   %LOCALAPPDATA%\Copperwake\Saved\SaveGames
   %LOCALAPPDATA%\Copperwake\Saved\Screenshots\Windows
+
+Copperwake.ini           Denná pošta, nastavenia / Delivery, options
+CopperwakeAtlasA.sav     Atlas, pečate, odvetné lety / Routes, races
+CopperwakeAtlasB.sav     Striedavá záloha / Alternating backup
 
 Copperwake is an original game prototype created with OpenAI Codex
 assistance. Unreal Engine by Epic Games. Courier model made in Blender.

@@ -15,7 +15,8 @@ namespace Wake
 {
 enum class Page : uint8
 {
-    Cover, Letter, Help, Options, Journal, Pause, Night, Expired, Confirm, Play, Delivered, Photo, PostOffice, Receipt
+    Cover, Letter, Help, Options, Journal, Pause, Night, Expired, Confirm, Play, Delivered, Photo, PostOffice, Receipt,
+    RoutesBook, WhaleResult
 };
 
 enum class Task : uint8
@@ -23,7 +24,8 @@ enum class Task : uint8
     Depart, Resume, Fresh, Help, Options, Journal, Pause, Restore, Recall,
     Confirm, Leave, Exit, Back, Home, Retry, Language,
     Score, Effects, Sensitivity, Vertical, Motion, Hints, Stopwatch, Assist, Night, LaunchNight,
-    Routes, FirstRun, SecondRun, ThirdRun, FourthRun, NextRun, RetryRun, Race, Large
+    Routes, FirstRun, SecondRun, ThirdRun, FourthRun, NextRun, RetryRun, Race, Large,
+    OpenBook, BeginFlight, NextFlight, ReplayFlight
 };
 
 struct Item
@@ -56,15 +58,16 @@ private:
     TArray<Item> buttons;
     int selected=0;
     bool inWorld=false,ready=false,session=false,controller=false,hidden=false;
+    bool excerpts=false;
     bool testing=false,sideTrips=false,stills=false,film=false,keyTest=false,cinema=false;
     bool quitPrompt=false,showTurn=false,trial=false,missed=false;
     bool courseTest=false,large=false,sizeChosen=false;
     bool race=false,showBird=true;
+    bool whaleTest=false,personalBest=false,finalLantern=false;
+    int trialFlight=-1,bookFocus=0,chartFrame=0;
     int difference=0;
     FlightTrace currentTrace;
-    std::array<FlightTrace,RunCount> fastTrace;
     int frame=0,finishFrame=0,take=0,runFrame=0;
-    std::array<int,RunCount> bestRun{},bestGrade{};
     double seconds=0,remainder=0,turnBy=0,tiltBy=0,mouseX=-1,mouseY=-1;
     double entered=0,promptTime=0,flash=0,received=0;
     uint32 events=0;
@@ -93,6 +96,27 @@ private:
     void startRun(int index,bool raceBest=false);
     FString splitMessage() const;
     void checkRuns();
+    void checkWhale();
+    void prepareBook();
+    void startFlight(int id,bool restart=false);
+    bool reloadTest=false;
+    bool checkSave(int pass);
+    void checkReload();
+    void driveReload();
+    void trailEvents();
+    void drawAtlas();
+    void drawTrail();
+    void drawChart();
+    void drawTrailJournal();
+    void drawTrailResult(double x,double y);
+    void drawSkyMap(int id,double x,double y,double width,double height,bool lit);
+    void chartMouse();
+    FString trailName(int index) const;
+    FString trailRegion(int index) const;
+    FString trailStory(int index,bool response=false) const;
+    FString trailAdvice(int index) const;
+    FString chartName(int index) const;
+    FString trailControls(bool bellows) const;
     FString runTitle(int index) const;
     FString runStatus(int grade) const;
     FString runNote(int index,bool reply) const;
@@ -114,12 +138,13 @@ private:
     void drawManual();
     void drawDelivery();
     void drawGuidance();
-    void drawCompass();
+    void drawMarker();
     void drawFlight();
     void drawLock();
     void drawNotice();
     void drawBanner();
-    void drawFieldBar();
+    void drawDial();
+    void drawLift();
     void drawPiano();
     void drawPursuit(const FString& key,const FString& text,uint32 tint=Paper::Gold);
     bool pressed(FKey key) const;

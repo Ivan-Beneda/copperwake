@@ -27,7 +27,7 @@ Moon Post unlocks after a daytime completion. It uses a faster, phase-shifted fe
 - [Foundry.cpp](../Source/Copperwake/Foundry.cpp) builds indexed geometry in metres and emits centimetres at the Unreal boundary. Material parameters travel in colour and two UV channels. Static details are grouped by island or motif. Interactive parts have independent transforms.
 - [Terraces.cpp](../Source/Copperwake/Terraces.cpp), [Clouds.cpp](../Source/Copperwake/Clouds.cpp) and [Mechanisms.cpp](../Source/Copperwake/Mechanisms.cpp) create the patterned stone floors, gilded dials, enamel domes and hanging rocks, with repeatable seeds for foliage and distant landmarks.
 - [OrbitScene.cpp](../Source/Copperwake/OrbitScene.cpp) controls the continuous camera, shadowed sunlight, cool fill, bloom and distance fog. The [sky shader](../art/orbital.hlsl) draws a low sun, inclined rings, a planet, a crescent and animated ribbons of light.
-- [Folio.cpp](../Source/Copperwake/Folio.cpp) uses bitmap type and a small set of generated masks. Both English and Slovak use the same layout. The controller keys, journal and prompts follow the current state.
+- [Folio.cpp](../Source/Copperwake/Folio.cpp) draws bilingual text, folded stationery and original copperplate symbols on the Unreal HUD canvas. [Flight instruments and atlas](air-mail.md) explains the reading order, projected markers, camera-relative compass, input hand-off and design sources.
 
 ## Sound and capture
 

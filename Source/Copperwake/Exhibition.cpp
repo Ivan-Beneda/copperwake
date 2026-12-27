@@ -8,6 +8,7 @@ namespace Wake
 {
 FString Voyage::captureId() const
 {
+    if (whaleTest) return FString::Printf(TEXT("CW%dWhale%02d"),take,trialFlight+1);
     return FString::Printf(TEXT("CW%d%s%s"),take,trial?TEXT("Moon"):TEXT(""),sideTrips?TEXT("Aster"):TEXT("Copper"));
 }
 
@@ -18,7 +19,23 @@ constexpr int RaceDelay[RunCount] {30,159,171,147};
 void Voyage::guide()
 {
     if (frame<0) return;
-    if (courseTest)
+    if (whaleTest)
+    {
+        if (!frame) execute(Task::BeginFlight);
+        if (finishFrame && frame-finishFrame>128 && trialFlight<0 && trip.flight+1<FlightCount)
+        {
+            finishFrame=0;
+            execute(Task::NextFlight);
+        }
+        if (sheet!=Page::Play) return;
+        const int to=navigator.target()>=0?navigator.target():trip.nextIsle();
+        if (to>=0 && !trip.arranging && !trip.completed() && !ledger.settings.steady)
+        {
+            const Point aim=trip.platform(to)-trip.feet;
+            if (aim.along()>1.63) turnBy=limit(angleDelta(scene.yaw,std::atan2(aim.y,aim.x))*.081,-.052,.052);
+        }
+    }
+    else if (courseTest)
     {
         if (!frame) startRun(0);
         if (finishFrame && frame-finishFrame>39 && (!race || trip.course+1<RunCount))
@@ -84,8 +101,8 @@ void Voyage::checkRuns()
         const auto& p=trip.save;
         const int offset=race?RaceDelay[index]*4:0;
         const bool ok=sheet==Page::Receipt && valid(p) && count(p.rings)==(index?1:0) &&
-                      !p.shards && !p.rescues && bestRun[index]==p.ticks-offset && bestGrade[index]==3 &&
-                      difference==offset && fastTrace[index].ready() && fastTrace[index].duration==bestRun[index];
+                      !p.shards && !p.rescues && ledger.book.bestRun[index]==p.ticks-offset && ledger.book.bestGrade[index]==3 &&
+                      difference==offset && ledger.book.fastTrace[index].ready() && ledger.book.fastTrace[index].duration==ledger.book.bestRun[index];
         UE_LOG(LogTemp,Display,TEXT("COPPER: run %d, %d stamps in %d ticks, result %d"),
                index+1,trip.stamped,p.ticks,int(ok));
         if (!ok) { FPlatformMisc::RequestExitWithStatus(false,32); return; }
@@ -148,7 +165,7 @@ void Voyage::checkRoute()
 
 void Voyage::inject()
 {
-    if (!ready || (!keyTest && !courseTest)) return;
+    if (!ready || (!keyTest && !courseTest && !reloadTest)) return;
     const int next=frame+1;
     auto button=[&](FKey key,int start,int length=1)
     {
@@ -156,6 +173,13 @@ void Voyage::inject()
         const bool held=next==start;
         player->InputKey(FInputKeyEventArgs::CreateSimulated(key,held?IE_Pressed:IE_Released,held?1.f:0.f));
     };
+    if (reloadTest)
+    {
+        button(EKeys::Down,208);
+        button(EKeys::Gamepad_FaceButton_Top,222);
+        button(EKeys::G,257);
+        return;
+    }
     if (courseTest)
     {
         if (race)
@@ -166,9 +190,11 @@ void Voyage::inject()
         return;
     }
     button(EKeys::L,10);
+    button(EKeys::Down,13);
     button(EKeys::Down,16);
     button(EKeys::Enter,20);
     button(EKeys::Escape,25);
+    button(EKeys::Down,27);
     button(EKeys::Down,29);
     button(EKeys::Down,32);
     button(EKeys::Enter,36);
@@ -230,12 +256,123 @@ void Voyage::inject()
     button(EKeys::Escape,399);
     for (int i=0;i<5;++i) button(EKeys::Down,403+3*i);
     button(EKeys::Enter,419);
+    for (int i=0;i<3;++i) button(EKeys::Down,430+3*i);
+    button(EKeys::Enter,440);
+    button(EKeys::Gamepad_RightShoulder,446);
+    button(EKeys::Gamepad_FaceButton_Bottom,451);
+    button(EKeys::Gamepad_FaceButton_Bottom,456);
+    button(EKeys::Gamepad_FaceButton_Bottom,461);
+    button(EKeys::W,464,27);
+    button(EKeys::SpaceBar,471,18);
+    button(EKeys::E,480);
+    button(EKeys::Tab,493);
+    button(EKeys::Tab,499);
+    button(EKeys::R,504);
+    button(EKeys::Gamepad_Special_Right,509);
+    button(EKeys::Gamepad_DPad_Up,514);
+    button(EKeys::Gamepad_DPad_Up,519);
+    button(EKeys::Gamepad_FaceButton_Bottom,524);
+    button(EKeys::L,531);
+    button(EKeys::L,537);
+    button(EKeys::Enter,547);
+    if (!chartFrame) return;
+    button(EKeys::E,chartFrame+5);
+    button(EKeys::R,chartFrame+10);
+    button(EKeys::A,chartFrame+16);
+    button(EKeys::Enter,chartFrame+21);
+    button(EKeys::H,chartFrame+27);
+    button(EKeys::Gamepad_LeftShoulder,chartFrame+33);
+    button(EKeys::Gamepad_FaceButton_Top,chartFrame+39);
+    button(EKeys::Gamepad_FaceButton_Bottom,chartFrame+45);
+    button(EKeys::Gamepad_RightShoulder,chartFrame+51);
+    button(EKeys::Escape,chartFrame+57);
+    button(EKeys::Gamepad_FaceButton_Left,chartFrame+63);
+    for (int i=0; i<SkyCharts[0].lines; ++i)
+    {
+        button(EKeys::H,chartFrame+71+i*9);
+        button(EKeys::E,chartFrame+75+i*9);
+    }
+    // Leave the reply, cancel both confirmation letters, then let a real
+    // Moon Post clock expire and check that retry preserves the day save.
+    button(EKeys::Escape,chartFrame+218);
+    button(EKeys::Escape,chartFrame+223);
+    button(EKeys::Escape,chartFrame+228);
+    button(EKeys::Escape,chartFrame+234);
+    button(EKeys::Down,chartFrame+238);
+    button(EKeys::Enter,chartFrame+242);
+    button(EKeys::Escape,chartFrame+248);
+    button(EKeys::Down,chartFrame+252);
+    button(EKeys::Down,chartFrame+255);
+    button(EKeys::Enter,chartFrame+259);
+    button(EKeys::Enter,chartFrame+265);
+    button(EKeys::Gamepad_FaceButton_Bottom,chartFrame+278);
+    button(EKeys::Gamepad_Special_Right,chartFrame+286);
+    for (int i=0;i<5;++i) button(EKeys::Gamepad_DPad_Down,chartFrame+290+i*4);
+    button(EKeys::Gamepad_FaceButton_Bottom,chartFrame+310);
 }
 
 void Voyage::checkKeys()
 {
     bool ok=true;
-    switch (frame)
+    if (trip.onTrail() && trip.arranging && !chartFrame) chartFrame=frame;
+    if (frame>1600) { FPlatformMisc::RequestExitWithStatus(false,29); return; }
+    if (chartFrame)
+    {
+        const int t=frame-chartFrame;
+        switch (t)
+        {
+            case 2: ok=trip.arranging && !trip.trace.length(); break;
+            case 8: ok=trip.trace.length()==1 && trip.trace.node()==1; break;
+            case 13: ok=!trip.trace.length(); break;
+            case 24: ok=trip.trace.node()==4; break;
+            case 30: ok=trip.suggestion==-2; break;
+            case 36: ok=controller && !trip.trace.length(); break;
+            case 42: ok=trip.suggestion==1; break;
+            case 48: ok=trip.trace.length()==1 && trip.trace.node()==1; break;
+            case 54: ok=!trip.trace.length(); break;
+            case 60: ok=!trip.arranging && trip.canUse(); break;
+            case 67: ok=trip.arranging && controller; break;
+            case 127: ok=trip.completed() && ledger.book.atlas.cleared(0); break;
+            case 212:
+            {
+                Ledger prior;
+                prior.read(false,true);
+                ok=sheet==Page::WhaleResult && prior.resume() && prior.last.ticks==ledger.last.ticks &&
+                   prior.last.rescues==ledger.last.rescues && prior.book.atlas.open(1) && prior.book.atlas.open(2) &&
+                   prior.book.atlas.best[0]==trip.save.ticks && prior.book.atlas.lights[0]==int(trip.lanterns) &&
+                   !prior.book.stopped[0].active() && !prior.bookFault && prior.settings.flightText==int(large);
+                break;
+            }
+            case 226: ok=sheet==Page::Cover && ledger.resume() && buttons.Num()==8; break;
+            case 231: ok=sheet==Page::Confirm && quitPrompt; break;
+            case 245: ok=sheet==Page::Confirm && !quitPrompt; break;
+            case 262: ok=sheet==Page::Night; break;
+            case 267: ok=sheet==Page::Play && trip.night; break;
+            case 269:
+                // Advance idle controls, including every simulation tick.
+                for (int i=0;i<91*Hertz && !trip.expired();++i) trip.tick(Controls{});
+                if (trip.expired()) return;
+                ok=false;
+                break;
+            case 274: ok=sheet==Page::Expired && trip.night && trip.remaining()<=0; break;
+            case 282: ok=sheet==Page::Play && controller && trip.night && trip.remaining()>88*Hertz; break;
+            case 314:
+            {
+                Ledger prior;
+                prior.read(false,true);
+                ok=sheet==Page::Cover && prior.resume() && ledger.resume() &&
+                   prior.last.ticks==ledger.last.ticks && prior.last.rescues==ledger.last.rescues &&
+                   prior.book.atlas.cleared(0) && !prior.bookFault;
+                break;
+            }
+            case 318:
+                UE_LOG(LogTemp,Display,TEXT("COPPER: controls, menus, photo, rematch, chart, confirmations, night expiry, retry and saves passed"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            default: return;
+        }
+    }
+    else switch (frame)
     {
         case 13: ok=!sk() && sheet==Page::Cover; break;
         case 23: ok=sheet==Page::Help; break;
@@ -292,11 +429,19 @@ void Voyage::checkKeys()
             ledger.best.fastest=4300;
             layout();
             break;
-        case 427: ok=buttons.Num()==7; break;
-        case 433:
-            UE_LOG(LogTemp,Display,TEXT("COPPER: input, language, menus, pause, orbit, jump, recall, save, photo mode, gamepad and stamp run isolation passed"));
-            FPlatformMisc::RequestExit(false);
-            return;
+        case 427: ok=buttons.Num()==8; break;
+        case 443: ok=sheet==Page::RoutesBook && selected==0; break;
+        case 449: ok=sheet==Page::RoutesBook && selected==3; break;
+        case 454: ok=sheet==Page::RoutesBook && selected==1; break;
+        case 459: ok=sheet==Page::RoutesBook && selected==0; break;
+        case 468: ok=trip.flight==0 && controller==false; break;
+        case 484: ok=trip.canLift()==false && trip.spent && trip.gust>0; break;
+        case 496: ok=sheet==Page::Journal && trip.onTrail(); break;
+        case 507: ok=trip.rescue>0; break;
+        case 511: ok=sheet==Page::Pause && controller; break;
+        case 527: ok=sheet==Page::RoutesBook && selected==0 && ledger.resume(); break;
+        case 534: ok=!sk() && sheet==Page::RoutesBook; break;
+        case 540: ok=sk(); break;
         default: return;
     }
     if (!ok)

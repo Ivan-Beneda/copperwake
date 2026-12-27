@@ -15,7 +15,7 @@ public:
     void mix(int16_t* output,int frames,double music,double effects,int passage,
              double flight,bool rested,bool moonlight=false);
 private:
-    enum class Sound { Bell, Reed, Thump, Pluck, Whoosh, Chime };
+    enum class Sound { Bell, Reed, Thump, Pluck, Whoosh, Chime, Whale };
     struct Voice
     {
         Sound sound=Sound::Bell;

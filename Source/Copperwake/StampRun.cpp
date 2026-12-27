@@ -79,7 +79,7 @@ void Voyage::drawSeal(double x,double y,double size,int rank)
 // each spur. Stop numbers still tell the order when a route doubles back.
 void Voyage::drawRoute(int index,int taken,double x,double y)
 {
-    using namespace Paper;
+    using namespace Scrip;
     const auto& route=Runs[index];
     const double pitch=542./route.length;
     const auto point=[&](int i)
@@ -92,32 +92,32 @@ void Voyage::drawRoute(int index,int taken,double x,double y)
     {
         const auto a=point(i-1),b=point(i);
         const bool active=taken==i-1;
-        const uint32 tone=i<=taken?Mint:active?Gold:Quiet;
+        const uint32 tone=i<=taken?Teal:active?Sienna:Slate;
         page.line(a.X,a.Y,b.X,b.Y,active?3:2,tone,active?1:.66);
         if (route.gateLeg==i-1)
         {
             const auto midway=(a+b)*.5;
-            page.disc(midway.X,midway.Y,12,Night);
-            page.ring(midway.X,midway.Y,9,3.8,Mint);
+            page.disc(midway.X,midway.Y,12,Cream);
+            page.ring(midway.X,midway.Y,9,3.8,Teal);
         }
     }
     for (int i=0;i<=route.length;++i)
     {
         const auto p=point(i);
         const bool active=taken==i-1;
-        const uint32 tone=i<=taken?Mint:active?Gold:Quiet;
-        page.disc(p.X,p.Y,22,Night);
-        page.disc(p.X,p.Y,18,active?Gold:Deep);
+        const uint32 tone=i<=taken?Teal:active?Sienna:Slate;
+        page.disc(p.X,p.Y,22,Cream);
+        page.disc(p.X,p.Y,18,active?Sienna:Milk);
         page.ring(p.X,p.Y,18,1.92,tone);
         if (i==0) page.sunrise(p.X,p.Y,12,tone);
-        else if (i<=taken) page.star(p.X,p.Y,10,Mint);
-        else page.print(FString::FromInt(i),p.X,p.Y-11,22,active?Night:White,Font::Book,Edge::Middle);
+        else if (i<=taken) page.star(p.X,p.Y,10,Teal);
+        else page.print(FString::FromInt(i),p.X,p.Y-11,22,active?Cream:Black,Font::Book,Edge::Middle);
     }
 }
 
 void Voyage::drawPostOffice(double x,double y)
 {
-    using namespace Paper;
+    using namespace Scrip;
     const bool list=sheet==Page::PostOffice, receipt=sheet==Page::Receipt;
     const int index=list?FMath::Clamp(selected,0,RunCount-1):trip.course;
     const auto& route=Runs[index];
@@ -125,29 +125,37 @@ void Voyage::drawPostOffice(double x,double y)
     const FString par=FString::FromInt(route.parSeconds)+TEXT(" s");
     const FString title=list?FString(say(TEXT("Poštové trate"),TEXT("Stamp runs"))):
                          receipt?runStatus(trip.grade()):runTitle(index);
-    page.print(title,x-1,y+48,55,Ivory,Font::Display,Edge::Left,1,537);
+    page.print(title,x-1,y+48,55,Marine,Font::Display,Edge::Left,1,537);
     if (list)
     {
+        page.plate(Plate::Cancellation,x+507,y+71,126,37,-3,.74);
+        page.plate(Plate::Wax,x+574,y+76,93,93,-9);
         page.print(say(TEXT("Pristaň do kruhu pod každou obálkou."),
                        TEXT("Land inside the circle beneath each letter.")),
-                   x,y+116,size,Gold,Font::Book,Edge::Left,1,602);
-        page.line(x,y+391,x+604,y+391,1.44,Line);
-        page.paragraph(runNote(index,false),x,y+410,600,size,Ivory,1.2);
+                   x,y+116,size,Sienna,Font::Book,Edge::Left,1,602);
+        page.line(x,y+391,x+604,y+391,1.44,Rule);
+        page.paragraph(runNote(index,false),x,y+410,600,size,Marine,1.2);
         drawRoute(index,-2,x,y+551);
         page.print(say(TEXT("Zlato bez návratu do "),TEXT("Gold with no recalls in "))+par,
-                   x,y+618,size,Gold,Font::Book,Edge::Left,1,363);
+                   x,y+618,size,Sienna,Font::Book,Edge::Left,1,363);
         page.print(say(TEXT("Čas ťa nezastaví."),TEXT("No time limit.")),
-                   x+605,y+618,size,Quiet,Font::Book,Edge::Right,1,231);
-        page.print(say(TEXT("Rekordy len do vypnutia hry"),TEXT("Best times last until you quit")),
-                   x+270,y+681,size,Quiet,Font::Book,Edge::Left,1,347);
+                   x+605,y+618,size,Slate,Font::Book,Edge::Right,1,231);
+        if (selected==index && ledger.book.fastTrace[index].ready())
+        {
+            page.key(controller?TEXT("Y"):TEXT("G"),x+289,y+695,32,Teal);
+            page.print(say(TEXT("Predbehni lastovičku"),TEXT("Race the paper swallow")),
+                       x+322,y+683,size,Teal,Font::Book,Edge::Left,1,279);
+        }
+        else page.print(say(TEXT("Časy a pečate sa ukladajú."),TEXT("Times and seals save locally.")),
+                        x+270,y+681,size,Slate,Font::Book,Edge::Left,1,347);
         return;
     }
     if (receipt) drawSeal(x+556,y+95,51,trip.grade());
     const FString label=receipt?runTitle(index):FString(say(TEXT("Plán trate"),TEXT("Route map")));
-    page.print(FString::Printf(TEXT("0%d    ·    "),index+1)+label,x,y+120,24,Gold,Font::Book,Edge::Left,1,481);
-    page.paragraph(runNote(index,receipt),x,y+178,596,size,Ivory,1.24);
+    page.print(FString::Printf(TEXT("0%d    ·    "),index+1)+label,x,y+120,24,Sienna,Font::Book,Edge::Left,1,481);
+    page.paragraph(runNote(index,receipt),x,y+178,596,size,Marine,1.24);
     drawRoute(index,trip.stamped,x,y+310);
-    page.line(x,y+368,x+604,y+368,1.55,Line);
+    page.line(x,y+368,x+604,y+368,1.55,Rule);
     const FString countText=FString::Printf(TEXT("%d / %d"),trip.stamped,route.length);
     const FString captions[]{say(TEXT("PEČIATKY"),TEXT("STAMPS")),
         say(TEXT("NÁVRATY"),TEXT("RECALLS")),say(TEXT("ČAS"),TEXT("TIME")),
@@ -156,83 +164,38 @@ void Voyage::drawPostOffice(double x,double y)
     for (int i=0;i<4;++i)
     {
         const double u=x+i*155;
-        page.print(captions[i],u,y+389,bigger()?20:18,Quiet,Font::Caps,Edge::Left,1,142);
-        page.print(values[i],u,y+417,31,i==3?Gold:White,Font::Book,Edge::Left,1,145);
+        page.print(captions[i],u,y+389,bigger()?20:18,Slate,Font::Caps,Edge::Left,1,142);
+        page.print(values[i],u,y+417,31,i==3?Sienna:Black,Font::Book,Edge::Left,1,145);
     }
     if (receipt)
     {
-        const FString best=FString(say(TEXT("Najlepší čas    "),TEXT("Session best    ")))+dialTime(bestRun[index]);
-        page.print(best,x,y+477,size,Mint,Font::Book,Edge::Left,1,313);
-        if (race) page.print(splitMessage(),x+602,y+477,size,Gold,Font::Book,Edge::Right,1,278);
-        else if (!fastTrace[index].ready())
+        const FString best=FString(say(TEXT("Najlepší čas    "),TEXT("Best time    ")))+dialTime(ledger.book.bestRun[index]);
+        page.print(best,x,y+477,size,Teal,Font::Book,Edge::Left,1,313);
+        if (race) page.print(splitMessage(),x+602,y+477,size,Sienna,Font::Book,Edge::Right,1,278);
+        else if (!ledger.book.fastTrace[index].ready())
             page.print(say(TEXT("Skús to bez návratu."),TEXT("Try without recalls.")),
-                       x+602,y+477,size,Gold,Font::Book,Edge::Right,1,275);
+                       x+602,y+477,size,Sienna,Font::Book,Edge::Right,1,275);
         return;
     }
     page.paragraph(race?say(TEXT("Papierová lastovička opakuje tvoj najrýchlejší let bez návratov."),
                               TEXT("The paper swallow replays your fastest flight without recalls.")):
                        say(TEXT("Zastav sa v strede značky. Na dlhých úsekoch preleť svietiacim kruhom."),
                            TEXT("Pause at the centre of each mark. On long legs fly through the glowing halo.")),
-                   x,y+480,601,size,White,1.26);
-    page.key(controller?TEXT("RB"):TEXT("C"),x+22,y+579,35,Gold);
-    page.print(say(TEXT("Natočiť kameru k obálke"),TEXT("Face the next letter")),x+61,y+567,size,Ivory);
-    page.key(controller?TEXT("LB"):TEXT("R"),x+22,y+630,35,Gold);
-    page.print(say(TEXT("Späť k poslednej pečiatke"),TEXT("Return to the last stamp")),x+61,y+618,size,Ivory);
+                   x,y+480,601,size,Black,1.26);
+    page.key(controller?TEXT("RB"):TEXT("C"),x+22,y+579,35,Sienna);
+    page.print(say(TEXT("Natočiť kameru k obálke"),TEXT("Face the next letter")),x+61,y+567,size,Marine);
+    page.key(controller?TEXT("LB"):TEXT("R"),x+22,y+630,35,Sienna);
+    page.print(say(TEXT("Späť k poslednej pečiatke"),TEXT("Return to the last stamp")),x+61,y+618,size,Marine);
 }
 
 void Voyage::drawRun()
 {
     using namespace Paper;
     const auto& route=Runs[trip.course];
-    const double x=32,y=29;
-    const double small=bigger()?22:18;
-    const int number=trip.stamped+1;
     const auto delta=trip.objective()-trip.feet;
-    const double distance=delta.along();
-    page.panel(x,y,364,97,13,Shade,.958);
-    const double u=x+50,v=y+49;
-    page.ring(u,v,31,2,Quiet,.658);
-    if (trip.dwell>0)
-        page.ring(u,v,31,5,Mint,1,-Circle*.25,Circle*trip.dwell/StampTicks);
-    page.print(FString::FromInt(number),u,v-18,34,Gold,Font::Display,Edge::Middle);
-    page.print(FString(say(TEXT("PEČIATKA"),TEXT("STAMP")))+
-               FString::Printf(TEXT("   %d / %d"),number,route.length),x+101,y+14,small,Gold,
-               Font::Caps,Edge::Left,1,245);
-    page.print(runTitle(trip.course),x+100,y+44,bigger()?31:28,White,Font::Display,Edge::Left,1,246);
-
-    const double r=page.w-298;
-    page.panel(r,y,266,97,13,Shade,.961);
-    const FString aim=race?FString(say(TEXT("Rekord "),TEXT("Best ")))+dialTime(fastTrace[trip.course].duration):
-                      say(TEXT("Zlato do "),TEXT("Gold in "))+FString::FromInt(route.parSeconds)+TEXT(" s");
-    page.print(aim,r+18,y+15,small,Gold,Font::Book,Edge::Left,1,133);
-    page.print(dialTime(trip.save.ticks),r+18,y+43,31,White,Font::Book,Edge::Left,1,135);
-    page.line(r+158,y+13,r+158,y+83,1.4,Line);
-    page.ring(r+212,y+44,27,1.5,Line);
-    const double bearing=std::atan2(delta.y,delta.x)-scene.yaw;
-    const FVector2D arrow(std::sin(bearing),-std::cos(bearing));
-    const FVector2D centre(r+212,y+44),tip=centre+arrow*19;
-    if (distance<StampRadius && trip.pad==trip.nextPost()) page.star(centre.X,centre.Y,16,Mint);
-    else for (int side : {-1,1})
-    {
-        const auto tail=centre-arrow*9+FVector2D(-arrow.Y,arrow.X)*side*13;
-        page.line(tip.X,tip.Y,tail.X,tail.Y,4,Gold);
-    }
-    page.print(FString::FromInt(FMath::CeilToInt(distance))+TEXT(" m"),r+212,y+70,small,
-               Mint,Font::Book,Edge::Middle);
-    drawCompass();
+    drawDial();
+    drawMarker();
     if (trip.rescue>0 || !ledger.settings.tips) return;
-    const double base=page.h-57;
-    page.panel(x,base-22,211,45,13,Shade,.958);
-    page.key(controller?TEXT("View"):TEXT("Tab"),x+38,base,31,Gold);
-    page.print(say(TEXT("Plán trate"),TEXT("Route map")),x+83,base-small*.5,small,Ivory,Font::Book,Edge::Left,1,117);
-    if (race)
-    {
-        page.panel(page.w-280,base-22,248,45,13,Shade,.958);
-        page.key(controller?TEXT("Y"):TEXT("G"),page.w-251,base,31,Mint);
-        page.print(showBird?say(TEXT("Skryť lastovičku"),TEXT("Hide swallow")):
-                            say(TEXT("Ukázať lastovičku"),TEXT("Show swallow")),
-                   page.w-220,base-small*.5,small,Ivory,Font::Book,Edge::Left,1,176);
-    }
     const FString face=controller?TEXT("RB"):TEXT("C");
     const FString jump=controller?TEXT("A"):say(TEXT("Medzerník"),TEXT("Space"));
     const bool far=trip.needsGate() || trip.pad==19;

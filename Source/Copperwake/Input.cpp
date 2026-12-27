@@ -21,7 +21,7 @@ void Voyage::change(Page next)
     entered=0;
     layout();
     if (hidden) return;
-    if (sheet==Page::Play || sheet==Page::Photo)
+    if ((sheet==Page::Play && !(trip.onTrail() && trip.arranging)) || sheet==Page::Photo)
     {
         player->bShowMouseCursor=false;
         FInputModeGameOnly mode;
@@ -54,7 +54,7 @@ void Voyage::startRun(int index,bool raceBest)
 {
     if (!trip.beginRun(index)) return;
     currentTrace.begin(trip);
-    race=raceBest && fastTrace[index].ready();
+    race=raceBest && ledger.book.fastTrace[index].ready();
     difference=0;
     showBird=true;
     if (inWorld) scene.resetCamera();
@@ -87,7 +87,27 @@ void Voyage::execute(Task action,int sign)
     bool save=false;
     switch (action)
     {
-        case Task::Large: large=!bigger(); sizeChosen=true; layout(); break;
+        case Task::Large:
+            large=!bigger();
+            sizeChosen=true;
+            prefs.flightText=large?1:0;
+            save=true;
+            break;
+        case Task::OpenBook:
+        {
+            if (trip.onTrail()) bookFocus=trip.flight;
+            if (session) leave();
+            change(Page::RoutesBook);
+            selected=bookFocus;
+            break;
+        }
+        case Task::BeginFlight:
+            if (ledger.book.atlas.open(selected)) startFlight(selected);
+            else if (selected>=0 && selected<FlightCount)
+                selected=selected==FlightCount-1?selected-1:selected%3?selected-selected%3:selected-2;
+            break;
+        case Task::ReplayFlight: startFlight(trip.flight,true); break;
+        case Task::NextFlight: startFlight(ledger.book.atlas.next(trip.flight)); break;
         case Task::Routes:
         {
             const int focus=trip.course;
@@ -134,7 +154,8 @@ void Voyage::execute(Task action,int sign)
             FPlatformMisc::RequestExit(false);
             break;
         case Task::Back:
-            if (sheet==Page::Letter || sheet==Page::PostOffice) change(Page::Cover);
+            if (sheet==Page::Letter || sheet==Page::PostOffice || sheet==Page::RoutesBook) change(Page::Cover);
+            else if (sheet==Page::WhaleResult) execute(Task::OpenBook);
             else if (sheet==Page::Receipt) execute(Task::Routes);
             else if (sheet==Page::Pause) change(Page::Play);
             else change(previous);
@@ -172,12 +193,28 @@ void Voyage::menuInput()
         else execute(Task::Back);
         return;
     }
+    if (sheet==Page::PostOffice && selected>=0 && selected<RunCount &&
+        ledger.book.fastTrace[selected].ready() &&
+        (pressed(EKeys::G) || pressed(EKeys::Gamepad_FaceButton_Top)))
+    {
+        sound.click(true);
+        startRun(selected,true);
+        return;
+    }
     const bool advance=pressed(EKeys::Down)||pressed(EKeys::S)||pressed(EKeys::Gamepad_DPad_Down);
     const bool retreat=pressed(EKeys::Up)||pressed(EKeys::W)||pressed(EKeys::Gamepad_DPad_Up);
-    const bool less=pressed(EKeys::Left)||pressed(EKeys::A)||pressed(EKeys::Gamepad_DPad_Left);
-    const bool more=pressed(EKeys::Right)||pressed(EKeys::D)||pressed(EKeys::Gamepad_DPad_Right);
+    const bool less=pressed(EKeys::Left)||pressed(EKeys::A)||pressed(EKeys::Gamepad_DPad_Left)||
+                    (sheet==Page::RoutesBook && pressed(EKeys::Gamepad_LeftShoulder));
+    const bool more=pressed(EKeys::Right)||pressed(EKeys::D)||pressed(EKeys::Gamepad_DPad_Right)||
+                    (sheet==Page::RoutesBook && pressed(EKeys::Gamepad_RightShoulder));
     const bool accept=pressed(EKeys::Enter)||pressed(EKeys::SpaceBar)||pressed(EKeys::Gamepad_FaceButton_Bottom);
-    if (advance || retreat)
+    if (sheet==Page::RoutesBook && (less || more))
+    {
+        const int focus=selected<FlightCount?selected:0;
+        selected=(focus+FlightCount+(more?3:-3))%FlightCount;
+        sound.click(false);
+    }
+    else if (advance || retreat)
     {
         const int n=buttons.Num();
         if (n>0) selected=(selected+(advance?1:n-1))%n;
@@ -287,7 +324,13 @@ void Voyage::liveInput(double dt)
     {
         if (left||right) queued.select=right?1:-1;
         queued.leave|=back;
-        queued.reset|=recall;
+        if (trip.onTrail())
+        {
+            queued.recall|=recall;
+            queued.reset|=pressed(EKeys::G)||pressed(EKeys::Gamepad_RightShoulder);
+            chartMouse();
+        }
+        else queued.reset|=recall;
         queued.clue|=pressed(EKeys::H)||pressed(EKeys::Gamepad_FaceButton_Top);
         queued.movement={};
         return;

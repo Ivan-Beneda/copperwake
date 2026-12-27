@@ -43,9 +43,11 @@ bool OrbitScene::build(APlayerController* owner)
 
     lighting();
     horizon();
+    city=shop.pivot();
     skyline();
     for (int id=0; id<PadCount; ++id) plate(id);
     instruments();
+    for (int i=0;i<3;++i) formation[i].make(shop,i);
     if (!hero.load(shop)) return false;
     resetCamera();
     return true;
@@ -92,10 +94,32 @@ void OrbitScene::lighting()
     fog->SetFogInscatteringColor(FLinearColor(.493f,.479f,.662f));
 }
 
-void OrbitScene::illuminate(bool night)
+void OrbitScene::illuminate(bool night,int sector)
 {
-    if (moonlit==night) return;
+    if (moonlit==night && climate==sector) return;
     moonlit=night;
+    climate=sector;
+    if (sector>=0)
+    {
+        struct Atmosphere { uint32 tint[3]; float level[3]; float density; FLinearColor haze; float bloom,bias; };
+        const Atmosphere air[] {
+            {{0xffe6ba,0xb7dcff,0xffd69a},{4.25f,2.52f,1.56f},.116f,{.593f,.516f,.487f},.407f,-.161f},
+            {{0xf6faff,0xace2ff,0xffdbcd},{3.47f,2.43f,1.99f},.127f,{.381f,.588f,.754f},.371f,-.232f},
+            {{0xffb796,0xaec4ff,0xff9389},{3.94f,2.26f,1.87f},.123f,{.525f,.298f,.447f},.448f,-.124f},
+            {{0x74d9ff,0xafabe6,0xffa976},{1.97f,1.06f,1.75f},.124f,{.059f,.132f,.237f},.627f,-.186f}
+        };
+        const Atmosphere& hue=air[sector];
+        for (int i=0; i<lights.Num(); ++i)
+        {
+            lights[i]->SetIntensity(hue.level[i]);
+            lights[i]->SetLightColor(FLinearColor(rgb(hue.tint[i])));
+        }
+        atmosphere->SetFogDensity(hue.density);
+        atmosphere->SetFogInscatteringColor(hue.haze);
+        lens->PostProcessSettings.BloomIntensity=hue.bloom;
+        lens->PostProcessSettings.AutoExposureBias=hue.bias;
+        return;
+    }
     const uint32 dayColors[]{0xffd5a5,0xc0e1ff,0xffe6c9};
     const uint32 nightColors[]{0x7dcbff,0xb19eda,0xffb274};
     const float warm[]{4.681f,2.514f,1.578f};
@@ -150,7 +174,7 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
     const bool reset=resetView || showcase!=wasShowing;
     if (reset) { aim=p; previousLocation=p; }
     wasShowing=showcase;
-    if (s.arranging != wasInDial)
+    if (!s.onTrail() && s.arranging != wasInDial)
     {
         wasInDial=s.arranging;
         if (!s.arranging) { yaw=0; pitch=-11.9; }
@@ -161,14 +185,14 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
         if (std::abs(turnInput)+std::abs(riseInput)>.0001) lastTouch=0;
         yaw=std::remainder(yaw+turnInput,Circle);
         pitch=limit(pitch+riseInput,-63,12);
-        if (centre || (reset && s.training()))
+        if (centre || (reset && (s.training() || s.onTrail())))
         {
             const auto leg=s.objective()-s.feet;
             lastTouch=100;
-            yaw=s.training() && leg.along()>.18 ? std::atan2(leg.y,leg.x) : 0.;
-            pitch=s.training()?-15.7:-11.9;
+            yaw=(s.training() || s.onTrail()) && leg.along()>.18 ? std::atan2(leg.y,leg.x) : 0.;
+            pitch=s.training()?-15.7:s.onTrail()?-12.4:-11.9;
         }
-        if (!s.training() && !steady && lastTouch>2.3 && std::abs(yaw)<.52)
+        if (!s.training() && !s.onTrail() && !steady && lastTouch>2.3 && std::abs(yaw)<.52)
             yaw*=std::exp(-dt*.48);
     }
 
@@ -205,6 +229,7 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
         // a player rotates into one from a terrace edge.
         for (const FVector& tower:towers)
         {
+            if (s.onTrail()) break;
             const FVector diff=from-target;
             const double n=diff.SizeSquared2D();
             if (n<.01 || from.Z>tower.Z+12) continue;
@@ -229,7 +254,12 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
                 const double edge=at-std::sqrt((radius*radius-gap)/sq);
                 safe=FMath::Min(safe,limit(edge-.023,.372,1.0));
             };
-            for (int id : {0,3,7,8,10,12,15,17,18,20})
+            if (s.onTrail())
+            {
+                const auto dock=metres(s.platform(s.trail().dock));
+                avoid(dock+FVector(4.95,0,0),1.53,7.36);
+            }
+            else for (int id : {0,3,7,8,10,12,15,17,18,20})
             {
                 if (!s.present(id)) continue;
                 const auto platform=metres(s.platform(id));
@@ -248,7 +278,7 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
         }
         boom=safe<boom || reset ? safe : towards(boom,safe,dt*2.15);
         from=target+delta*boom;
-        if (s.arranging) align=towards(align,1,steady?1:dt*3.2);
+        if (s.arranging && !s.onTrail()) align=towards(align,1,steady?1:dt*3.2);
         else align=towards(align,0,steady?1:dt*3.4);
         if (align>0)
         {
@@ -257,7 +287,17 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
             target=FMath::Lerp(target,metres(Dial)+FVector(.529,-1.05,2.321),a);
             fov=FMath::Lerp(fov,54.,a);
         }
-        if (s.completed())
+        if (s.completed() && s.onTrail())
+        {
+            const double blend=smooth(s.finishTime/(steady?.41:2.55));
+            const FVector pier=metres(s.platform(s.trail().dock));
+            const FVector eye=pier+FVector(-9.0,-7.0,3.48);
+            const FVector focus=FMath::Lerp(pier+FVector(-.59,-5.542,2.611),yard.vela(),.101);
+            from=FMath::Lerp(from,eye,blend);
+            target=FMath::Lerp(target,focus,blend);
+            fov=FMath::Lerp(fov,74.9,blend);
+        }
+        else if (s.completed())
         {
             const double a=smooth(s.finishTime/(steady?.41:2.38));
             const double angle=steady ? .318 : .39+.714*smooth(s.finishTime/6.78);
@@ -277,6 +317,14 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
         {
             const double scale=limit((16.*height)/(9.*width),1.,1.667);
             const double blend=showcase?1.:s.completed()?smooth(s.finishTime/.61):smooth(align);
+            // The letter takes a larger share of a narrow viewport. Preserve
+            // both outstretched gloves in the free strip beside the paper.
+            if (showcase)
+            {
+                const double narrow=limit((scale-1.)*3.);
+                target.Y-=.474*narrow;
+                fov+=4.2*narrow;
+            }
             if (align>0)
             {
                 const double margin=limit((scale-1.)*3.)*.352*smooth(align);
@@ -299,11 +347,21 @@ void OrbitScene::view(const Journey& s, double seconds, double dt, bool showcase
 void OrbitScene::show(const Journey& run, double seconds, double dt, bool showcase,
                       bool steady, double turnInput, double riseInput, bool centre,bool nightPreview)
 {
-    illuminate(run.night || nightPreview);
+    const bool trail=run.onTrail();
+    const int sector=trail?run.flight/3:-1;
+    illuminate(run.night || nightPreview || sector==3,sector);
+    if (city->IsVisible()==trail) city->SetVisibility(!trail,true);
+    yard.show(shop,run,dt,steady);
+    for (int i=0;i<3;++i) formation[i].glide(run.elapsed,i,steady);
     const double phase=steady && showcase ? .42 : seconds;
     const double turnTime=steady && showcase ? 0 : dt;
     const double dawn=run.completed()?smooth(run.finishTime*.307):0;
     moon=moonlit?-1.0+dawn*.223:run.save.passage*.135+dawn*.448;
+    if (trail)
+    {
+        constexpr double skyTone[]{.464,.974,-.273,-.986};
+        moon=skyTone[sector]+dawn*.151;
+    }
     skyPaint->SetScalarParameterValue(TEXT("Sunrise"),float(moon));
     skyPaint->SetScalarParameterValue(TEXT("Wind"),float(phase));
     twilight->SetScalarParameterValue(TEXT("Radiance"),float((moonlit?.293:1.0)+.29*dawn));
@@ -313,7 +371,7 @@ void OrbitScene::show(const Journey& run, double seconds, double dt, bool showca
         rotor.part->SetRelativeRotation(FQuat(rotor.axis,phase*rotor.rate)*rotor.rest);
     for (int id=0; id<PadCount; ++id)
     {
-        const bool active=run.present(id);
+        const bool active=!trail && run.present(id);
         if (terraces[id]->IsVisible()!=active) terraces[id]->SetVisibility(active,true);
         if (active) terraces[id]->SetRelativeLocation(cm(run.platform(id)));
     }
@@ -321,7 +379,7 @@ void OrbitScene::show(const Journey& run, double seconds, double dt, bool showca
     {
         // Once the letter opens the player cannot pick up more shards.
         // Leave the final camera orbit clear even on a shorter delivery.
-        const bool active=!showcase && !run.training() && !run.completed() && run.present(Shards[i].floor) &&
+        const bool active=!trail && !showcase && !run.training() && !run.completed() && run.present(Shards[i].floor) &&
                           !(run.save.shards & (1u<<i));
         if (stars[i]->IsVisible()!=active) stars[i]->SetVisibility(active,true);
         if (active)
@@ -362,7 +420,7 @@ void OrbitScene::show(const Journey& run, double seconds, double dt, bool showca
     clockworks->SetRelativeLocation(FVector(0,0,427*lift));
     for (int i=0;i<3;++i)
     {
-        visible(engines[i],run.save.passage>=i);
+        visible(engines[i],!trail && run.save.passage>=i);
         visible(pedals[i],run.save.passage>=1);
         const bool lit=run.save.passage>i;
         const bool selected=run.arranging && run.highlighted==i;

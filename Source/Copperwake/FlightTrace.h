@@ -5,8 +5,8 @@
 
 namespace Wake
 {
-// An optional opponent replays the position of a real clean flight. There is
-// no serialization, network I/O or collision between the bird and the courier.
+// An optional opponent replays the position of a real clean flight. The local
+// logbook keeps one best route per run. It never collides with the courier.
 class FlightTrace
 {
 public:
@@ -71,6 +71,7 @@ public:
     }
 
 private:
+    friend struct FlightBook;
     std::vector<Point> points;
     bool validRun=false;
     int stride=Hertz/20;

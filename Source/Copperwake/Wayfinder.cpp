@@ -42,6 +42,7 @@ Controls Wayfinder::drive(const Journey& s)
 {
     Controls a;
     if (s.completed() || s.posted() || s.rescue > 0) return a;
+    if (s.onTrail()) return trailPilot(s);
     if (s.arranging)
     {
         if (++keyTime < 58) return a;
@@ -121,6 +122,75 @@ Controls Wayfinder::drive(const Journey& s)
         a.press = true;
         a.hold = true;
         soaring = longJump;
+    }
+    return a;
+}
+
+Controls Wayfinder::trailPilot(const Journey& s)
+{
+    Controls a;
+    if (s.arranging)
+    {
+        if (++keyTime < 38) return a;
+        keyTime = 0;
+        const int node = s.trace.hint();
+        if (node < 0) a.recall = true;
+        else if (node == s.trace.choice()) a.use = true;
+        else a.clue = true;
+        return a;
+    }
+    keyTime = 0;
+    if (s.pad < 0)
+    {
+        if (destination < 0) return a;
+        const Point current = s.platform(destination);
+        const double distance = (s.feet-current).along();
+        // Track the ferry while it is under the courier. Earlier in the
+        // arc, aim ahead of a moving deck rather than chasing its wake.
+        const Point target = s.platform(destination, limit(distance*.116,.1,.71));
+        const double braking = s.velocity.along()/(2*(s.spread ? 24.7 : 29.8));
+        a.movement = steering(s.feet+s.velocity.ground()*braking, target);
+        const double ascent = s.boosted ? .65 : .38;
+        a.use = s.canLift() && s.air>=ascent &&
+                (distance>5.6 || (distance>2.65 && current.z>s.feet.z-.43));
+        a.hold = s.air < ascent || distance>1.18;
+        return a;
+    }
+    if (s.pad != lastPad)
+    {
+        lastPad = s.pad;
+        standing = 0;
+        delay = 0;
+    }
+    ++standing;
+    destination = s.pad;
+    if (!s.pad && standing<61) return a;
+    const Point origin = s.platform(s.pad);
+    if (detours)
+    {
+        for (int i=0; i<LightCount; ++i)
+            if (s.trail().lanterns[i]==s.pad && !(s.lanterns & (1u<<i)))
+            {
+                a.movement = steering(s.feet,origin);
+                return a;
+            }
+    }
+    if (s.canUse())
+    {
+        a.movement = steering(s.feet,origin);
+        if (++delay>=62) a.use = true;
+        return a;
+    }
+    destination = (detours && s.sideTrip()>=0) ? s.sideTrip() : s.nextIsle();
+    const Point target = s.platform(destination, 1.24);
+    const Point axis = (target - s.feet).ground().unit();
+    const double rim = s.isle(s.pad).radius - (s.feet-origin).dot(axis);
+    const bool aimed = s.velocity.ground().unit().dot(axis)>.81;
+    a.movement = steering(s.feet,target);
+    if (standing>2 && ((rim<1.38 && aimed) || rim<.78))
+    {
+        a.press = true;
+        a.hold = true;
     }
     return a;
 }

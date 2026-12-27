@@ -1,6 +1,7 @@
 #include "Ledger.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
 
 namespace Wake
@@ -31,6 +32,8 @@ void Ledger::read(bool demonstration,bool selfTest)
         return;
     }
     path=folder/(selfTest?TEXT("CopperwakeInputTest.ini"):TEXT("Copperwake.ini"));
+    shelf=folder/(selfTest?TEXT("CopperwakeInputAtlas"):TEXT("CopperwakeAtlas"));
+    readBook();
     if (!FPaths::FileExists(path)) return;
     FConfigFile record;
     record.Read(path);
@@ -48,6 +51,7 @@ void Ledger::read(bool demonstration,bool selfTest)
     settings.timer=pref(TEXT("Stopwatch"),0)!=0;
     settings.sensitivity=pref(TEXT("CameraSpeed"),5,1,10);
     settings.score=pref(TEXT("Music"),6,0,10);
+    settings.flightText=pref(TEXT("FlightText"),-1,-1,1);
     settings.effects=pref(TEXT("Effects"),8,0,10);
     auto award=[&](const TCHAR* key,int upper)
     {
@@ -106,6 +110,7 @@ bool Ledger::write()
     save(settingsSection,TEXT("Stopwatch"),settings.timer);
     save(settingsSection,TEXT("CameraSpeed"),settings.sensitivity);
     save(settingsSection,TEXT("Music"),settings.score);
+    save(settingsSection,TEXT("FlightText"),settings.flightText);
     save(settingsSection,TEXT("Effects"),settings.effects);
     save(bestSection,TEXT("Fastest"),best.fastest);
     save(bestSection,TEXT("AllLights"),best.allLights);
@@ -114,6 +119,58 @@ bool Ledger::write()
     save(bestSection,TEXT("Halos"),best.rings);
     fault=!record.Write(path,false);
     return !fault;
+}
+
+FString Ledger::bookFile(int index) const
+{
+    return shelf+(index?TEXT("B.sav"):TEXT("A.sav"));
+}
+
+void Ledger::readBook()
+{
+    bool found=false;
+    for (int i=0; i<2; ++i)
+    {
+        const FString file=bookFile(i);
+        if (!FPaths::FileExists(file)) continue;
+        found=true;
+        const int64 size=IFileManager::Get().FileSize(*file);
+        if (size<0 || size>FlightBook::MaxBytes) { protectedBook=true; continue; }
+        TArray<uint8> data;
+        if (!FFileHelper::LoadFileToArray(data,*file)) { protectedBook=true; continue; }
+        if (FlightBook::newerFormat(data.GetData(),data.Num())) { protectedBook=true; continue; }
+        FlightBook incoming;
+        int sequence=0;
+        if (incoming.decode(data.GetData(),data.Num(),sequence) && sequence>revision)
+        {
+            book=MoveTemp(incoming);
+            revision=sequence;
+            slot=i;
+        }
+    }
+    // Never replace a newer release's save or the only damaged copy.
+    protectedBook|=found && slot<0;
+    bookFault=protectedBook;
+}
+
+bool Ledger::writeBook()
+{
+    if (shelf.IsEmpty()) return !fault;
+    if (protectedBook) return false;
+    const auto bytes=book.encode(revision+1);
+    const int next=slot==0?1:0;
+    const FString file=bookFile(next);
+    bookFault=true;
+    if (bytes.empty()) return false;
+    const auto count=static_cast<int32>(bytes.size());
+    if (!FFileHelper::SaveArrayToFile(MakeArrayView(bytes.data(),count),*file)) return false;
+    TArray<uint8> checkBytes;
+    if (!FFileHelper::LoadFileToArray(checkBytes,*file) || checkBytes.Num()!=count ||
+        FMemory::Memcmp(bytes.data(),checkBytes.GetData(),count)!=0) return false;
+    slot=next;
+    ++revision;
+    bookFault=false;
+    return true;
 }
 
 void Ledger::finishNight(Progress route)

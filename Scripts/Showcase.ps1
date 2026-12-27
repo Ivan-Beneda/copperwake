@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Take,
     [Parameter(Mandatory)][string]$FFmpeg,
     [switch]$AllLights,
+    [switch]$Web,
     [string]$Out
 )
 
@@ -61,12 +62,14 @@ $audio = if ($n -eq 1) {
 } else {
     "[1:a]asplit=$n$inputs;" + ($parts -join ';') + ";$outputs" + "concat=n=$n" + ':v=0:a=1[a]'
 }
-$video = "[0:v]select='" + ($keep -join '+') + "',setpts=N/30/TB,scale=in_range=full:out_range=tv:out_color_matrix=bt709[v]"
+# One tick on this time base equals one frame. Assign exact integer ticks
+# after selection so pass one and the final MP4 use the same picture times.
+$video = "[0:v]select='" + ($keep -join '+') + "',settb=expr=1/30,setpts=N,scale=in_range=full:out_range=tv:out_color_matrix=bt709[v]"
 $graph = $video + ';' + $audio
 $pattern = Join-Path $dir ($prefix + '%04d.png')
-& $FFmpeg -hide_banner -loglevel error -n -threads 2 -thread_queue_size 32 -framerate 30 -start_number 0 -i $pattern -thread_queue_size 128 -f s16le -ar 24000 -ac 2 -i $pcm -filter_complex_threads 2 -filter_complex $graph -map '[v]' -map '[a]' -threads 4 -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a aac -b:a 144k -ar 48000 -movflags +faststart $Out
-if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $Out)) {throw 'Clip encode failed.'}
-& $FFmpeg -hide_banner -loglevel error -xerror -threads 2 -i $Out -f null -
-if ($LASTEXITCODE) {throw 'Clip decode failed.'}
+$media = @(
+    '-threads',2,'-thread_queue_size',32,'-framerate',30,'-start_number',0,'-i',$pattern,
+    '-thread_queue_size',128,'-f','s16le','-ar',24000,'-ac',2,'-i',$pcm
+)
+& "$PSScriptRoot/Encode.ps1" -FFmpeg $FFmpeg -Out $Out -Sources $media -Graph $graph -Video '[v]' -Audio '[a]' -Web:$Web
 Write-Output ("Decoded the clip. Source selection contains {0} frames at 30 fps." -f $frames)
-Get-FileHash -LiteralPath $Out -Algorithm SHA256

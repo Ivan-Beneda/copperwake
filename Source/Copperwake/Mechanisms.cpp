@@ -113,7 +113,7 @@ void OrbitScene::armillary(FVector centre, double scale, int area, bool final)
         wheel.ball(i%2?Bronze:InkBlue,tangent*r,FVector(.085*scale),9,4);
         wheel.ball(i%2?Crystal:Lamp,-tangent*r,FVector(.042*scale),8,4);
         const double speed=(i%2?-1:1)*(.167+i*.192);
-        spin(shop.cast(wheel,Ink::Enamel,shop.pivot(nullptr,centre),false),speed);
+        spin(shop.cast(wheel,Ink::Enamel,shop.pivot(city,centre),false),speed);
     }
     if (final)
     {
@@ -124,8 +124,8 @@ void OrbitScene::armillary(FVector centre, double scale, int area, bool final)
             star.beam(k%2?Brass:Gilt,v*.233,v*(k%2?.321:.463),scale*.043);
         }
     }
-    spin(shop.cast(star,Ink::Enamel,shop.pivot(nullptr,centre),false),.341,XAxis);
-    shop.cast(glow,Ink::Firefly,nullptr,false);
+    spin(shop.cast(star,Ink::Enamel,shop.pivot(city,centre),false),.341,XAxis);
+    shop.cast(glow,Ink::Firefly,city,false);
 }
 
 // The same two-part seal seen on the paper map. The rotating bill sits on
@@ -383,7 +383,7 @@ void OrbitScene::instruments()
     armillary({30.38,-22.92,8.35},2.91,0,false);
     armillary({62.73,18.3,8.43},3.417,1,false);
     armillary({101.41,-5.27,12.92},3.179,2,false);
-    shop.cast(architecture);
+    shop.cast(architecture,Ink::Enamel,city);
     shop.cast(housing,Ink::Enamel,clockworks);
     shop.cast(endhouse,Ink::Enamel,gatehouse);
     shop.cast(light,Ink::Firefly,gatehouse,false);
@@ -445,7 +445,7 @@ void OrbitScene::effects(const Journey& run, double seconds, double dt)
         landing->SetRelativeLocation(p);
         landing->SetRelativeScale3D(FVector(1+limit((run.feet.z-base)*.163)));
     }
-    const int bits=run.training() ? run.stamped*2+count(run.save.rings) : int(run.save.shards | (run.save.rings<<ShardCount));
+    const int bits=run.onTrail()?int(run.lanterns):run.training() ? run.stamped*2+count(run.save.rings) : int(run.save.shards | (run.save.rings<<ShardCount));
     if (savedBits>=0 && bits!=savedBits)
     {
         const int chosen=burstNext;
@@ -456,7 +456,7 @@ void OrbitScene::effects(const Journey& run, double seconds, double dt)
     }
     savedBits=bits;
     fireworks=towards(fireworks,0,dt);
-    const bool perfect=count(run.save.shards)==ShardCount && count(run.save.rings)==GateCount;
+    const bool perfect=run.onTrail()?run.lanterns==7:count(run.save.shards)==ShardCount && count(run.save.rings)==GateCount;
     if (run.completed() && (perfect || run.night))
     {
         const double angle=run.finishTime*2.59;
@@ -486,10 +486,10 @@ void OrbitScene::effects(const Journey& run, double seconds, double dt)
         engines[0]->SetRelativeLocation(cm(Beacon)+FVector(0,0,136.2+241*lift));
     }
     else engines[0]->SetRelativeLocation(cm(Beacon)+FVector(0,0,136.2));
-    if (run.pad<0 && lastPad>=0 && run.velocity.z>1.)
+    if (run.pad<0 && (lastPad>=0 || (run.gust>.327 && launchTime>=.348)) && run.velocity.z>1.)
     {
         launchTime=0;
-        launch->SetRelativeLocation(cm(run.feet)-FVector(0,0,run.air*run.velocity.z*100));
+        launch->SetRelativeLocation(cm(run.feet)-FVector(0,0,run.gust>0?0:run.air*run.velocity.z*100));
         launch->SetVisibility(true);
     }
     lastPad=run.pad;

@@ -57,7 +57,8 @@ void Soundstage::update(const Journey& run,const Settings& settings,bool menu,bo
     if (frames<64) return;
     samples.SetNumUninitialized(frames*2);
     mixer.mix(samples.GetData(),frames,settings.score*.1,settings.effects*.1,
-              run.save.passage,paused?0:run.wing,menu||paused,run.night);
+              run.onTrail()?run.flight/3:run.save.passage,paused?0:run.wing,menu||paused,
+              run.night || (run.onTrail() && run.flight>=9));
     const auto* pcm=reinterpret_cast<const uint8*>(samples.GetData());
     if (capture) recording.Append(pcm,frames*stride);
     if (pipe)

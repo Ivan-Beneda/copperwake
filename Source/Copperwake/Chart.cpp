@@ -64,6 +64,7 @@ const Point Crown {144.33,-2.16,6.41};
 Point Journey::spawn(int id) const
 {
     const auto here = platform(id);
+    if (onTrail()) return id == 0 ? here + Point{-1.36,0,0} : here;
     if (id == 0) return here + Point{-1.89, 0, 0};
     if (id == 3 || id == 10 || id == 15 || id == 20) return here + Point{-1.38,0,0};
     return here + Point{-.73,0,0};
@@ -71,6 +72,7 @@ Point Journey::spawn(int id) const
 
 Point Journey::objective() const
 {
+    if (onTrail()) return platform(nextIsle());
     if (training())
     {
         const int stop = nextPost();
@@ -89,6 +91,15 @@ Point Journey::objective() const
 
 Point Journey::platform(int id,double lead) const
 {
+    if (onTrail())
+    {
+        const Island& rock = trail().pads[id];
+        Point p = rock.home;
+        const double phase = Circle*((elapsed+lead)/rock.period + rock.offset);
+        p.y += rock.swing*std::sin(phase);
+        if (rock.swing < 0) p.x -= .73*rock.swing*std::cos(phase);
+        return p;
+    }
     const Island& isle = Islands[id];
     Point p = isle.home;
     if (isle.swing != 0)
@@ -119,7 +130,8 @@ int Journey::remaining() const
 
 bool Journey::present(int id) const
 {
-    return id >= 0 && id < PadCount && Islands[id].lock <= save.passage;
+    if (id < 0 || id >= PadCount) return false;
+    return onTrail() ? trail().pads[id].radius > 0 : Islands[id].lock <= save.passage;
 }
 
 Point Journey::shard(int id) const
